@@ -1,5 +1,6 @@
 import { heart, pixels, pony, star, surface } from './art'
 import type { Gear, Gift, Item, Kind, Loot, Spell } from './dungeon'
+import type { Role } from './classes'
 
 const paint = (map: string, extra = {}) => pixels(map.trim().split('\n').map(line => line.trim()), {
   x: '#211539', v: '#542e82', a: '#9654d9', l: '#d09aff', e: '#f4dbff',
@@ -10,6 +11,142 @@ const paint = (map: string, extra = {}) => pixels(map.trim().split('\n').map(lin
 })
 export const unicorns = [false, true].map(blue => [pony(blue, 0, false, true), pony(blue, 1, true, true)])
 export const beasts: Record<Kind, HTMLCanvasElement> = {
+  archer: paint(`
+    ......xxxxxx........
+    ....xxggggffxx...xx.
+    ...xggffffsssx..xyx.
+    ..xgfxxxxxxxxx..xoyx
+    ..xfxwweeeewex..xcyx
+    ..xsxwxxeexxex..x.cy
+    ..xsxwxxeexxex..x.cy
+    ...xxehhxxhhx...x.cy
+    .....xwxwxwx....x.cy
+    ...xxfxxxxxfxx..x.cy
+    ..xggfyccyfggxxwxxoy
+    ..xfsfxyyxffxewwxoyx
+    ...xxgfffffsxxxxxyx.
+    ....xsssssssx...xx..
+    .....xex.xxex.......
+    ....xwwx.xwwx.......
+    ....xxxx.xxxx.......`),
+  spider: paint(`
+    ......xxxxxxxx......
+    ....xxalelllaaxx....
+    ...xlllaaaaaaaavx...
+    .x.xalapaaaaapavx.x.
+    xaxxxaapaaaaapaaxax.
+    xax.xxxaaaaaaxxx.xax
+    .xxxllallllllaaxxx..
+    xxaxlxxllllxxlaxaxx.
+    xaxxlwxllllwxlaxxxax
+    .xxxlxxllllxxlax.xx.
+    xxaxappaxxxappaaxaxx
+    xax.xvaaaaaaavx..xax
+    xx..xxxxxxxxxx....xx`),
+  beetle: paint(`
+    ......xx..xx......
+    .....xyx..xyx.....
+    ....xyoxxxxyox....
+    ...xcyyyyyyyyox...
+    ..xyyyxxxxxyyyox..
+    .xyooxiiitxxoooxx.
+    .xoxiitnnttttxoxx.
+    .xxiixxtttxxitxxx.
+    .xttiwxtttwxittnx.
+    .xntixxtttxxitnnx.
+    .xnntppxxxpptnnnx.
+    ..xxnnntttnnnnxx..
+    .xxyxxxxxxxxxyoxx.
+    .xoccyyyyyyyccyox.
+    ..xyooooooooooyx..
+    ...xxxxxxxxxxxx...`),
+  necromancer: paint(`
+    .......xxx......xx..
+    ......xvlxx....xggx.
+    .....xvllax...xgwggx
+    ....xvalalax...xfgx.
+    ...xvvllaavvx...xyx.
+    ..xvvxxxxxxvvx..xox.
+    ..xxxggxxggxxx..xox.
+    ..xaxgwxxgwxax..xox.
+    ...xaxxxxxxax...xox.
+    ....xxgccgxx...xxox.
+    ...xvvxyyxvvxxxwwxx.
+    ..xvalxyyxlaavxxxox.
+    ..xvaaxvvxaavx..xox.
+    .xvvaxgxxgxavvx.xox.
+    xvaaxgx..xgxaavxxox.
+    xxxxxxxxxxxxxxxxxxx.`),
+  wolf: paint(`
+    .xx............xx..
+    .xixx........xxix..
+    .xipixxxxxxxxipix..
+    .xiipinnnnnnipiix..
+    ..xinttiiittnnix...
+    .xnnntiiiwiitnnnx..
+    .xntxxtiiiitxxtnx..
+    xxntwxttiiittxwnxx.
+    xitixxwiwwiwxxiitx.
+    .xtippwwxxwwppitx..
+    ..xniwwwxxwwwinx...
+    ...xnnwwwwwwnnx....
+    ....xyyycyyyox.....
+    ...xtnnxyxnnttx....
+    ...xwixxxxxiwxx....
+    ...xxxx...xxxx.....`),
+  queen: paint(`
+    .....x..xx..x.......
+    ....xyxxyyxxyx......
+    ....xyyyyyyyox......
+    ...xxrrrrrrrrxx.....
+    ..xpppwwppwwpprx....
+    .xphppwwppwwppprx...
+    xhwwwppppppppwwwrx..
+    xhwwwprrrrrrpwwwrx..
+    xppprrddddddrrpprx..
+    .xxxdddxxxxdddxxx...
+    ....xgxxggxxgx......
+    ....xgwxggwxgx......
+    ...xxgxxggxxgxx.....
+    ..xfgppgxxgppgfx....
+    .xgffgyyyyyygffgx...
+    .xfxxffgyygffxxfx...
+    .xx..xxxxxxxx..xx...`),
+  golem: paint(`
+    .........xx.........
+    .....x..xwix..x.....
+    ....xixxiittxxix....
+    ....xtiinnnniitx....
+    ...xnnnxxxxxxnnnx...
+    ...xnxxiixxiixxnx...
+    .xxxnxxxxxxxxxxnxxx.
+    xiitxnnnnuunnnnxtiix
+    xittnxuuuiiuuuxnttix
+    xtnnnxuuiwwiuuxnnntx
+    xnnnuxuuittiuuxunnnx
+    xuuuxxuuunnuuuxxuuux
+    .xxx..xxxxxxxx..xxx.
+    ....xntnuxxuntnx....
+    ...xntnnuxxunnntx...
+    ...xxxxxx..xxxxxx...`),
+  mirror: paint(`
+    ........xx........
+    .......xwix.......
+    ......xiiitx......
+    .....xtilllax.....
+    ....xtialllaax....
+    ...xvvaaaaavvvx...
+    ..xyyycccyyyyoyx..
+    .xlllllllllllaaax.
+    ..xxvxxxxxxxxvxx..
+    ....xwxeeeeexwx...
+    ....xxxeeeeexxx...
+    ....xeepxxpeex....
+    ...xavxeeeeexvax..
+    ..xalaxxccxxalax..
+    .xallavxyyxvallax.
+    xllllavx..xvalllax
+    xxxxxxx....xxxxxxx`),
   jelly: paint(`
     .........xxx......
     .....xx.xggfx.....
@@ -200,7 +337,60 @@ const spring = paint(`
   .xaaalllllllaaaax..
   ..xxvvvvvvvvvvxx...
   ....xxxxxxxxxx.....`)
-export const treasures: Record<Loot, HTMLCanvasElement> = { key, chest, spring, tonic: bottle('#ff477b','#ba336d'), mana: bottle('#46c9ff','#4869e0'), bomb }
+const shop = paint(`
+  ...xxxxxxxxxxxx...
+  ..xrwwrrwwrrwwrx..
+  .xrpwwppwwppwwprx.
+  xrrwwwrrwwrrwwwrrx
+  xddxeexddxddxeeddx
+  .xxbxxxxxxxxxxbxx.
+  ..xbx........xbx..
+  ..xbx.y...gg.xbx..
+  ..xbxycyxggggxbx..
+  .xccccccccccccccx.
+  .xoooooooooooooox.
+  ..xbbbbbyybbbbbx..
+  ..xbobbbyybbbobx..
+  ..xxxxxxxxxxxxxx..`)
+const bunny = paint(`
+  ..xxx...xxx..
+  .xwhx...xhwx.
+  .xwpx...xpwx.
+  .xwhx...xhwx.
+  ..xwxxxxxwx..
+  .xwwwwwwwwwx.
+  xwwxxwwwxxwwx
+  xwwxxwwwxxwwx
+  xwhhwwrwwhhwx
+  .xewwwwwwwex.
+  ..xxxeeexxx..
+  .xwwxxxxxwwx.
+  ..xx.....xx..`)
+const foal=surface(18,17)
+export const campfire=paint(`
+  .......y..........
+  ........o....c....
+  .......roo........
+  ...o...royo....y..
+  ......rooyo.......
+  .....rooyyyo..o...
+  ....royycyyo.ro...
+  ...royyccyyoroo...
+  ...roycccwyyoyo...
+  ..royycwwwccyyo...
+  ..rooycwwwwcyo....
+  ...rooycccyyo.....
+  .xxxrooyyyyoxxxxx.
+  xbbbooxxxxbbboobx.
+  xxxoobbbboobbbxx..
+  .xobbbbxxxbbboox..
+  .xxxxxx...xxxxx...`)
+foal.drawImage(unicorns[1][0],0,0,18,17)
+const vault=surface(chest.width,chest.height)
+vault.drawImage(chest,0,0)
+vault.drawImage(star,4,0,9,9)
+export const treasures: Record<Loot, HTMLCanvasElement> = { key, chest, spring, shop, shrine: star, tonic: bottle('#ff477b','#ba336d'), mana: bottle('#46c9ff','#4869e0'), bomb,
+  rescue:foal.canvas, curse:bottle('#f087ff','#87228c'), trial:beasts.wolf, vault:vault.canvas }
 export const door = (open: boolean) => paint(`
   .......xxxxxx.......
   .....xxllccelxx.....
@@ -407,13 +597,120 @@ const briar = paint(`
   .xfgxprrpxgfx.
   xggfxprrpxfggx
   .xx..xxxx..xx.`)
+const moon = paint(`
+  ......xxxxx...
+  ....xliwix....
+  ..xxliwx......
+  .xaliwx...y...
+  .xaliwx..ycy..
+  xvaliix...y...
+  xvaliix.......
+  xvaliixx....xx
+  .xvaliixxxxwix
+  .xxvaliiiiwix.
+  ...xvvaallix..
+  .....xxxxxx...`)
+const boots = paint(`
+  ..xxxxxxxxx..
+  ..xyccyyoox..
+  ..xxxxxxxxx..
+  ...xwaanux...
+  ...xiaanux...
+  ...xiaanuxxx.
+  ...xianuaawix
+  ...xyyyyyyyox
+  ...xxxxxxxxxx`)
+const crown=paint(`
+  ......xx......
+  .x...xccx...x.
+  xyx..xyyx..xyx
+  xycxxyooyxxcyx
+  .xyyyyiiyyoyx.
+  .xocyiwiiycox.
+  .xxooyiyyoxx..
+  ..xyyyyyyyox..
+  ..xxxxxxxxxx..`)
 export const icons: Record<Gear | Gift | Item | Spell | 'guard' | 'bag' | 'key' | 'chest' | 'star' | 'mp', HTMLCanvasElement> = {
   bolt, frost, blink, guard: shield, bag, key, chest, star, mp: crystal, heart, hoof: blade,
   spark: star, harvest: heart, focus: shield, comet: blink, tonic: treasures.tonic, mana: treasures.mana,
   bomb, rose: blade, wand, bell, fang, gem: crystal, thorn: briar, feather, shell: shield,
+  kick: blade, charge: fang, taunt: bell, shield, counter: blade, chain: bolt, fireball: bomb,
+  wall: crystal, meteor: star, manaShield: shield, bloom: briar, roots: briar, poison: beasts.cap,
+  bunny, regrow: heart, decoy: unicorns[0][0], stab: fang, smoke: bomb, swap: blink,
+  quiver: feather, well: crystal, grace: blink, luck: star, feast: heart,
+  moon, boots, crown, velvet:shield, mail:shield, plate:shield, slippers:boots, laurel:briar, helm:crown,
+  chime:bell, thunder:wand, eclipse:fang, stealth:moon, knives:blade, ambush:fang, mirage:blink, snare:briar,
+  cleave:blade, rally:heart, hammer:star, quake:crystal, fortify:shield, prism:crystal, nova:frost,
+  cometfall:star, thornbolt:fang, seedling:briar, briars:briar, swarm:bunny, wild:heart,
+  compass:star, flask:treasures.tonic, swift:boots, winter:frost, treasure:chest, picnic:heart,
+  powder:bomb, sentry:bolt, veil:moon, cometBoots:boots, study:wand, finisher:blade,
+}
+const outfits=new Map<string,HTMLCanvasElement>()
+export function adventurer(blue: boolean,role: Role,blink=false,weapon?: Gear,scared=false) {
+  const key=[blue,role,blink,weapon,scared].join()
+  if (outfits.has(key)) return outfits.get(key)!
+  const g=surface(108,99)
+  g.drawImage(unicorns[Number(blue)][Number(blink)],0,0)
+  const cape={Guardian:'#f47364',Arcane:'#8450e5',Nature:'#32b887',Trickster:'#425389'}[role]
+  const shape=(d: string,color: string)=>{
+    const path=new Path2D(d)
+    g.lineJoin='round'
+    g.lineWidth=2.4
+    g.strokeStyle='#43274c'
+    g.fillStyle=color
+    g.fill(path)
+    g.stroke(path)
+  }
+  shape('M35 57 Q45 57 61 54 L65 69 Q52 79 32 71 Z',cape)
+  shape('M33 67 Q48 73 64 65 L65 70 Q48 78 32 71 Z','#ffdb65')
+  const badge={Guardian:shield,Arcane:star,Nature:briar,Trickster:moon}[role]
+  g.drawImage(badge,41,55,16,15)
+  if (role==='Arcane') {
+    shape('M41 28 L48 7 40 5 Q57 -2 68 22 Z',cape)
+    shape('M32 28 Q44 21 71 18 L75 23 Q51 25 34 34 Z','#af8fff')
+    g.drawImage(star,48,9,12,12)
+  } else if (role==='Nature') {
+    for (const [x,y] of [[38,21],[48,13],[60,14]]) g.drawImage(briar,x,y,17,14)
+  } else if (role==='Guardian') g.drawImage(crown,44,3,28,21)
+  else {
+    shape('M52 55 L21 50 34 59 20 67 55 62 Z',cape)
+    shape('M52 54 Q68 62 77 55 L79 61 Q62 68 50 61 Z','#6d74bd')
+  }
+  if (weapon) g.drawImage(icons[weapon],77,59,25,25)
+  if (scared) {
+    shape('M91 25 Q81 38 91 39 Q101 39 91 25 Z','#8ef8ff')
+    shape('M72 32 L78 28 77 31 Z','#43274c')
+  }
+  outfits.set(key,g.canvas)
+  return g.canvas
 }
 export function copyIcon(icon: HTMLCanvasElement) {
   const g = surface(icon.width, icon.height)
   g.drawImage(icon, 0, 0)
   return g.canvas
+}
+
+// Each panel rebuild reuses its own drawings. Creating many thousands of
+// separate 2D contexts during a long run can evict the main game canvas.
+export class IconPool {
+  private drawings: { source: HTMLCanvasElement; canvas: HTMLCanvasElement }[]=[]
+  private index=0
+  reset() { this.index=0 }
+  copy(source: HTMLCanvasElement) {
+    const index=this.index++
+    const old=this.drawings[index]
+    if (!old) {
+      const canvas=copyIcon(source)
+      this.drawings.push({source,canvas})
+      return canvas
+    }
+    if (old.source!==source) {
+      const canvas=old.canvas
+      canvas.width=source.width
+      canvas.height=source.height
+      canvas.getContext('2d')!.drawImage(source,0,0)
+      old.source=source
+    }
+    return old.canvas
+  }
 }

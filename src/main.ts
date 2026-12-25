@@ -23,6 +23,13 @@ logo(canvas('#title').getContext('2d')!)
 document.querySelector<HTMLLinkElement>('link[rel="icon"]')!.href = heart.toDataURL()
 const portraits = [pony(), pony(true)]
 $('#flag').append(flag)
+const mazeSelect = document.querySelector<HTMLSelectElement>('#maze-select')!
+levels.forEach((name, i) => mazeSelect.add(new Option(`${i + 1}. ${name}`, String(i))))
+mazeSelect.onchange = () => {
+  game.selectLevel(mazeSelect.selectedIndex)
+  mazeSelect.blur()
+  hud()
+}
 for (let i = 0; i < 3; i++) {
   const g = surface(heart.width, heart.height)
   g.drawImage(heart, 0, 0)
@@ -70,10 +77,13 @@ function sound(name: QuestSound) {
 }
 
 game.sound = sound
-const quest = new Quest(name => { unlock(); sound(name) })
+const quest = new Quest(name => { unlock(); sound(name) },()=> {
+  history.replaceState(null,'',location.pathname+location.search)
+  selectMode(game.mode)
+})
 let delving = false
 let sky = landscape(canvas('#sky'), 0)
-function resize() { sky = landscape(canvas('#sky'), game.level) }
+function resize() { sky = landscape(canvas('#sky'), game.mapIndex) }
 window.addEventListener('resize', resize)
 const text = (n: number) => String(n).padStart(6, '0')
 const names = ['Blossom', 'Skye']
@@ -135,20 +145,20 @@ function hint() {
   return game.mode === 'friends' ? `Fruit heals a heart! ${game.food.size} treats left` :
     'Most points wins! Fruit or 10 treats refill your trick.'
 }
-let oldState = '', oldLevel = 0, oldMode = ''
+let oldState = '', oldMap = 0, oldMode = ''
 function hud() {
-  const { score, phase, lives, level, players, mode } = game
+  const { score, phase, lives, level, players, mode, mapIndex, order } = game
   const rivals = mode === 'rivals'
   const message = mode === 'classic' ? '' : hint()
   const seconds = Math.ceil(game.seconds)
-  const current = [score, phase, lives, level, muted, mode, seconds, message, compact.matches,
+  const current = [score, phase, lives, level, mapIndex, muted, mode, seconds, message, compact.matches,
     ...players.map(p => `${p.score}:${p.item}:${p.charge}`)].join(':')
   if (current === oldState) return
   oldState = current
   if (mode !== oldMode) showMode(mode)
-  if (level !== oldLevel || mode !== oldMode) {
+  if (mapIndex !== oldMap || mode !== oldMode) {
     oldMode = mode
-    oldLevel = level
+    oldMap = mapIndex
     resize()
   }
   if (!rivals && score > best[mode]) {
@@ -169,7 +179,11 @@ function hud() {
       b.disabled = !p.item || phase !== 'playing' || !!(p.rest || p.spin || p.bubble)
     })
   }
-  $('#level').textContent = `0${level + 1}`
+  $('#level').textContent = `${rivals ? 'Round' : 'Level'} ${level + 1}/${order.length}`
+  $('#maze-name').textContent = levels[mapIndex]
+  mazeSelect.selectedIndex = mapIndex
+  mazeSelect.disabled = !game.canSelect
+  mazeSelect.hidden = mazeSelect.disabled
   $('#lives').setAttribute('aria-label', String(lives))
   document.querySelectorAll('#lives canvas').forEach((c, i) => c.classList.toggle('empty', i >= lives))
   const paused = phase === 'paused'
@@ -182,21 +196,23 @@ function hud() {
   $('#pause').replaceChildren(paused ? controls.play : controls.pause)
   $('#pause').title = paused ? 'Resume (Space)' : 'Pause (Space)'
   $('#pause').setAttribute('aria-label', $('#pause').title)
+  const next = levels[order[level + 1]]
+  const fruitTip = 'Down to one heart? Grab fruit to restore a heart.'
   const panels: Partial<Record<typeof phase, string[]>> = {
-    paused: ['Paused', 'Collect every treat. Grab a star to chase the storm clouds!', 'Resume'],
+    paused: ['Paused', 'Collect every treat. Grab a star to chase the storm clouds!' + (level >= 3 ? ` ${fruitTip}` : ''), 'Resume'],
     lost: ['Game over', `Score: ${text(score)}`, 'Play again'],
-    cleared: ['Level clear!', `Up next: ${levels[level + 1]}`, 'Next level'],
-    won: ['You win!', `All three gardens cleared! Score: ${text(score)}`, 'Play again'],
+    cleared: ['Level clear!', `Up next: ${next}` + (mode === 'classic' && level === 2 ? `. ${fruitTip}` : ''), 'Next level'],
+    won: ['You win!', `Final maze cleared! Score: ${text(score)}`, 'Play again'],
   }
   if (rivals) {
     const [a, b] = players.map(p => p.score)
     const result = a === b ? 'A tie!' : `${names[a > b ? 0 : 1]} wins!`
     const scores = `Blossom: ${a} · Skye: ${b}`
     panels.paused = ['Rivals', 'Most points across 3 rounds wins. Cloud hits cost 50 points. Use Shift or Enter for tricks. Recharge with fruit or 10 treats.', 'Resume']
-    panels.cleared = [`Round ${level + 1} over!`, `${scores} · Next: ${levels[level + 1]}`, 'Next round']
+    panels.cleared = [`Round ${level + 1} over!`, `${scores} · Next: ${next}`, 'Next round']
     panels.won = [result, scores, 'Rematch']
   } else if (mode === 'friends') {
-    panels.paused = ['Best Friends', 'Clear all three mazes together. Fruit restores a shared heart. Stars turn both ponies into unicorns!', 'Resume']
+    panels.paused = ['Best Friends', 'Clear the maze together. Fruit restores a shared heart. Stars turn both ponies into unicorns!', 'Resume']
   }
   const panel = panels[phase]
   $('#overlay').hidden = !panel
@@ -260,11 +276,12 @@ function input(key: string) {
   hud()
 }
 window.addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target === mazeSelect) return
   const key = e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toLowerCase() : e.key
   if (delving) {
     if (e.target instanceof HTMLButtonElement && (key === 'Enter' || key === 'Space')) return
     if (e.repeat) {
+      quest.repeat(key)
       if (keys[key] || key === 'Space' || key === 'Enter') e.preventDefault()
       return
     }

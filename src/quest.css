@@ -9,7 +9,7 @@ body.delving {
 }
 .delving :is(.pick,.cabinet,footer) { display: none }
 .delving main {
-  width: min(94vw, 130svh, 1320px);
+  width: min(94vw, 123svh, 1320px);
   transform: none;
   margin: 1.5svh 0 2svh;
   display: grid;
@@ -92,7 +92,41 @@ body.delving {
   overflow: hidden;
   box-shadow: 0 .2cqw #eadbff, 0 -.16cqw #a179c9;
 }
-#q-map { grid-column: 1; grid-row: 2; align-self: start }
+#q-map { grid-column: 1; grid-row: 2; align-self: start; position: relative }
+#quest #atlas {
+  position: absolute;
+  top: .6cqw; right: .6cqw;
+  width: 10.4cqw; height: auto;
+  background: #17112f;
+  padding: .3cqw;
+  border: .21cqw solid #aa91e0;
+  box-shadow: 0 .25cqw #120b2c;
+}
+#atlas canvas, .full-map { width: 100%; cursor: pointer }
+#quest #atlas:hover { border-color: #ffdf75 }
+#quest #atlas.below { top: auto; bottom: .6cqw }
+#quest #atlas.left { right: auto; left: .6cqw }
+#budget {
+  display: flex;
+  justify-content: space-around;
+  padding: .55cqw 0;
+  border-radius: .55cqw;
+  background: #251945;
+  font: bold 1.26cqw/1.15 var(--body);
+  color: #94ffe0;
+}
+#budget .spent { color: #ae94c7 }
+.q-next { display: grid; grid-template-columns: 1fr auto; gap: .58cqw; align-items: stretch }
+#quest #end-turn {
+  width: 100%;
+  color: #35204d;
+  background: #ffde69;
+  box-shadow: inset 0 -.38cqw #ee9a4a, inset 0 .25cqw #fff6ad, 0 .24cqw #1e133c;
+  height: 3.72cqw;
+  font: 850 1.21cqw/1 var(--body);
+  padding: 0 .76cqw .28cqw;
+}
+#quest #end-turn:hover { background: #ffea97 }
 #keep { width: 100%; cursor: crosshair; touch-action: none; outline: none; -webkit-touch-callout: none }
 #q-notes {
   color: white;
@@ -124,12 +158,12 @@ body.delving {
   flex-direction: column;
   justify-content: space-between;
   padding: 1cqw;
-  gap: .9cqw;
+  gap: .66cqw;
   color: #fff;
   background: #3b275f;
   box-shadow: inset 0 .28cqw #604488, 0 .2cqw #ebddff;
 }
-#turn { font-size: 1cqw; padding: .3cqw .14cqw .2cqw; justify-content: space-between; color: #d8bbff }
+#turn { font: 800 1.32cqw/1.2 var(--body); padding: .3cqw .14cqw .2cqw; justify-content: space-between; color: #d8bbff }
 #turn span:last-child { color: #ffdf75 }
 #heroes { display: grid; gap: .7cqw; flex: 1 }
 .hero {
@@ -148,6 +182,9 @@ body.delving {
 .hero.blue { color: #353783; background: #e0f2ff; box-shadow: inset 0 -.3cqw #98c3e2 }
 .hero > canvas { width: 9.2cqw }
 .pair .hero > canvas { width: 6.2cqw }
+.build { grid-column: 1/-1; padding: .52cqw .62cqw; font: 650 1.16cqw/1.23 var(--body); border-top: .14cqw solid #d9adcb }
+#quest .build strong { font: 850 1.23cqw/1.3 var(--body) }
+.build p { margin: .42cqw 0 0; color: #634670; font: inherit }
 .slots {
   grid-column: 1/-1;
   display: flex;
@@ -174,7 +211,7 @@ body.delving {
 .pair .slots { padding: 0; margin: 0; border: none }
 .pair .slots > div { font-size: 1cqw; padding: .17cqw 0 }
 .pair .slots canvas { width: 1.5cqw; height: 1.5cqw }
-.name { font-size: 1.21cqw; margin: .12cqw 0 .76cqw }
+.name { font-size: .89cqw; margin: .12cqw 0 .76cqw }
 .pair .name { font-size: 1cqw; margin-bottom: .46cqw }
 .meter { gap: .39cqw; margin-top: .35cqw; font: 800 1.19cqw/1 var(--body); color: #392653 }
 .meter canvas { width: 1.45cqw; height: 1.32cqw; object-fit: contain }
@@ -183,23 +220,29 @@ body.delving {
 .bar div { height: 100%; box-shadow: inset 0 .2cqw #ffffff6e; transition: width .16s ease }
 .HP { background: #ff528a }
 .MP { background: #31bbf3 }
-#actions { display: grid; grid-template-columns: 1fr 1fr; gap: .83cqw .64cqw }
+.XP { background: #ffcb38 }
+.meter b { font-size: .94cqw; width: 1.45cqw }
+.meter.ready { color: #ab4406 }
+.meter.ready .bar { outline: 2px solid #ffbb27 }
+.role { font: 800 1.08cqw/1.12 var(--body); margin-bottom: .42cqw }
+#actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65cqw .55cqw }
 #actions button {
   position: relative;
   justify-content: start;
   gap: .66cqw;
   width: 100%;
-  height: 6.35cqw;
-  padding: .51cqw .73cqw .82cqw;
-  font-size: 1.06cqw;
+  height: 4.5cqw;
+  padding: .48cqw .33cqw .78cqw;
+  font: 850 1.12cqw/1 var(--body);
   text-align: left;
   border-color: #231539;
 }
-#actions button canvas { width: 3.4cqw; height: 3.4cqw; object-fit: contain }
+#actions button canvas { width: 2.2cqw; height: 2.2cqw; object-fit: contain }
+#actions button span { padding-right: 1.18cqw }
 #actions button.dry { background: #d5cde9; box-shadow: inset 0 -.32cqw #a68fbe }
 #actions button[aria-pressed=true] { background: #90f8ff; box-shadow: inset 0 -.35cqw #50c8ed }
-#actions button:last-child { grid-column: 1/-1; height: 5.22cqw; background: #ffcbdf }
-#actions button:last-child:hover { background: #ffdfed }
+#actions button[data-act=skills], #actions button[data-act=bag] { background: #ffcbdf }
+#actions button[data-act=disengage] { font-size: 1.12cqw }
 #actions kbd, #popup kbd {
   font-size: .76cqw;
   padding: .26cqw .31cqw;
@@ -209,17 +252,23 @@ body.delving {
   border-radius: .32cqw;
 }
 #actions kbd { position: absolute; top: .39cqw; right: .42cqw }
-#actions small { display: block; font: 750 1.07cqw/1 var(--body); margin-top: .56cqw; color: #735285 }
-#q-goal {
+#actions [data-act=disengage] kbd { top: auto; bottom: .88cqw }
+#actions small { display: block; font: 750 .95cqw/1 var(--body); margin-top: .28cqw; color: #735285 }
+#quest #q-goal {
+  width: auto;
+  height: auto;
+  justify-content: center;
+  box-shadow: none;
   background: #251945;
   color: #ffea9e;
   border-radius: .62cqw;
-  padding: .7cqw .94cqw;
-  font: 750 1.38cqw/1.2 var(--body);
-  gap: .7cqw;
+  padding: .28cqw .4cqw;
+  font: 750 1.17cqw/1.1 var(--body);
+  gap: .38cqw;
 }
-#q-goal canvas { width: 2.4cqw; height: 2.7cqw; object-fit: contain }
-#q-goal.danger { color: #fff0e1; background: #99204f }
+#q-goal canvas { width: 1.86cqw; height: 2.24cqw; object-fit: contain }
+#quest #q-goal.danger { color: #fff0e1; background: #99204f }
+#quest #q-goal:hover { border-color:#ffd661 }
 #popup {
   background: #fff1df;
   color: var(--ink);
@@ -230,7 +279,27 @@ body.delving {
   border: 4px solid #2d194f;
   box-shadow: inset 0 -6px #ffccda,inset 0 5px white,0 6px #372057;
   overscroll-behavior: contain;
+  overflow-y: auto;
 }
+.party-tabs, .attributes { display: grid; gap: 8px; grid-template-columns: repeat(2,1fr) }
+.party-tabs { grid-template-columns: repeat(3,1fr); margin-bottom: 16px }
+.forecast { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 }
+.forecast > div { flex: auto; padding: 10px; border-radius: 8px; background: #c5fae8; text-align: center; font: 800 15px/1.2 var(--body) }
+.forecast .danger { color: #8c2041; background: #ffcedd }
+#popup :is(.party-tabs,.attributes) button {
+  height: auto;
+  width: 100%;
+  padding: 10px 4px;
+  font: 800 14px/1.2 var(--body);
+}
+#popup .party-tabs [aria-pressed=true] { background: #ffdf77 }
+#popup .attributes small { display: block; font: 600 12px/1.2 var(--body); margin-top: 3px }
+#popup .attributes button:disabled { cursor: default; background: #f0e0eb }
+#popup .attributes button:enabled { background: #bdf9e7 }
+@media (prefers-reduced-motion: no-preference) {
+  #popup .scene.blessing canvas { animation: rest 2s ease-in-out infinite }
+}
+@keyframes rest { 50% { translate: 0 3px } }
 #popup::backdrop { background: #160b36b8 }
 #popup h2 { font-size: clamp(14px,2vw,19px); line-height: 1.6; text-shadow: 0 3px #ffbdcf; margin: 0 30px 15px 0 }
 #popup h3 { font: 12px/1.5 var(--pixel); color: #863b89; margin: 20px 0 10px }
@@ -251,6 +320,49 @@ body.delving {
 #popup button.choice { background: #ffdfeb }
 #popup button.choice:hover { background: #ffefab }
 #popup .choice canvas { width: 38px; height: 38px; object-fit: contain }
+#popup .class-choice canvas { width: clamp(42px,7vw,62px); height: auto }
+#popup .class-choice.Guardian { background: #ffdfdc }
+#popup .class-choice.Arcane { background: #ebddff }
+#popup .class-choice.Nature { background: #d4f8e4 }
+#popup .class-choice.Trickster { background: #dae9ff }
+#popup button.class-choice:hover { background: #ffe898 }
+#popup .class-choice { gap: 9px; padding: 9px; font-size: 10px }
+#popup .class-choice small { font-size: 14px }
+.skill-tree, .track { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 5px }
+.track { position: relative }
+.track::before {
+  content: "";
+  position: absolute;
+  inset: 12% 24%;
+  border: 3px solid #965d9b;
+  border-bottom: 0;
+  pointer-events: none;
+}
+#quest #popup .track button {
+  height: auto; width: 100%; padding: 6px 1px 9px; display: grid; place-items: center;
+  position: relative; gap: 3px; font: 800 13px/1.04 var(--body);
+}
+#popup .track canvas { width: 23px; height: 23px; object-fit: contain }
+#popup .track button:first-child { grid-column: span 2; justify-self: center }
+#popup .track .locked { background: #ede5f5; color: #6e4c7d }
+#popup .track .reserve { background: #ffdfeb }
+#popup .track .equipped { background: #c4fce9 }
+#popup .track .available { background: #c4fce9; color: #392353 }
+.lesson-heading { display: flex; align-items: center; justify-content: space-between; margin-top: 16px }
+#popup .lesson-heading h3 { margin: 0 }
+#quest #popup :is(.lesson-heading,.skill-detail) button {
+  width: auto; height: auto; padding: 10px 15px; background: #cdedff; font: 800 14px/1.2 var(--body);
+}
+#quest #popup .skill-detail button { display: block; width: 100%; margin-top: 12px; background: #ffdc72 }
+#popup .track small { font-size: .85em }
+#popup .track [aria-pressed=true] { background: #ffe084; outline: 2px solid #ba428a }
+.skill-detail { background: #ffe1de; border-radius: 9px; padding: 14px; margin-top: 15px; font: 700 14px/1.25 var(--body) }
+#popup .skill-detail strong { display: block; font: 800 16px/1.2 var(--body) }
+@media (max-width: 500px) {
+  #popup { padding: 19px 12px }
+  #quest #popup .track button { font-size: 11px; overflow-wrap: anywhere }
+  #popup .class-choice kbd { display: none }
+}
 #popup .choice span { flex: 1 }
 #popup .choice small { display: block; margin: 4px 0 0; color: #6d4679 }
 #popup kbd { font-size: 10px; padding: 4px }
@@ -267,6 +379,12 @@ body.delving {
 .scene canvas { width: min(100px,16svh) }
 .scene canvas:nth-child(2) { width: min(54px,9svh); filter: drop-shadow(0 0 10px #ffcf6994) }
 .scene canvas:nth-child(3) { transform: scaleX(-1) }
+.scene.blessing {
+  background: radial-gradient(ellipse at 50% 80%,#f9a069aa,transparent 53%),
+    radial-gradient(circle at 18% 20%,#fff7b5 1px,transparent 2px) 0 0/68px 47px,
+    linear-gradient(#2a2259,#754c8b 76%,#426578 76%,#223657);
+}
+.scene.blessing canvas:nth-child(2) { margin-top: 26px; filter: drop-shadow(0 0 9px #ffac59) }
 @keyframes prance { 0%,60%,100% { translate: 0 0 } 30% { translate: 0 -8px } }
 @media (prefers-reduced-motion: no-preference) {
   .scene:not(.lost) canvas { animation: prance 1.18s ease-in-out infinite }
@@ -301,6 +419,7 @@ body.delving {
   #heroes, #actions { grid-column: 1/-1; gap: 1cqw }
   #heroes.pair { grid-template-columns: 1fr 1fr }
   .hero { padding: 1.1cqw; gap: 1.7cqw }
+  .build { display: none }
   .hero > canvas, .pair .hero > canvas { width: 11.5cqw }
   .slots, .pair .slots { border: none; margin: 0; padding: 0 }
   .slots > div, .pair .slots > div { font-size: 2.08cqw; padding: .4cqw 0 }
@@ -310,15 +429,22 @@ body.delving {
   .meter span { width: 7.9cqw }
   .bar { height: 2.24cqw; border-width: .4cqw }
   .meter canvas { width: 3cqw; height: 2.7cqw }
-  #turn { font-size: 1.93cqw; padding-left: .65cqw }
-  #q-goal { grid-area: 1/2; font-size: 2.75cqw; justify-content: center }
+  #turn { font-size: 2.64cqw; padding-left: .65cqw; grid-column: 1/-1 }
+  .role { font-size: 2.45cqw }
+  .meter b { font-size: 2.05cqw; width: 3cqw }
+  .q-next { grid-column: 1/-1; grid-template-columns: 1.7fr 1fr; gap: 1.2cqw }
+  #quest #q-goal { font-size: 2.95cqw; gap: 1.4cqw }
   #q-goal canvas { width: 4cqw; height: 4.1cqw }
-  #actions { grid-template-columns: repeat(5,1fr) }
-  #actions button, #actions button:last-child { grid-column: auto; height: 15.8cqw; font-size: 1.92cqw; flex-direction: column; justify-content: center; gap: .96cqw; text-align: center }
-  #actions button canvas { width: 6cqw; height: 6cqw }
-  #actions small { font-size: 2.5cqw }
-  #actions button:last-child span { font-size: 0 }
-  #actions button:last-child span::before { content: 'Bag'; font-size: 1.92cqw }
-  #actions button:last-child small { font-size: 2.24cqw }
+  #actions { grid-template-columns: repeat(4,minmax(0,1fr)) }
+  #actions:has([data-act=dash]:not([hidden])) { grid-template-columns: repeat(5,minmax(0,1fr)) }
+  #actions:not(:has([data-act=dash]:not([hidden]))) [data-act]:is([data-act=skills],[data-act=bag]) { grid-column: span 2; flex-direction: row; height: 10cqw; gap: 2cqw }
+  #actions button, #actions button[data-act=disengage] { height: 14cqw; font-size: 2.4cqw; flex-direction: column; justify-content: center; gap: .48cqw; text-align: center }
+  #actions button span { padding: 0 }
+  #actions button canvas { width: 4.8cqw; height: 4.8cqw }
+  #actions small { font-size: 2.14cqw }
+  #budget { font-size: 2.35cqw; grid-column: 1/-1; padding: 1.2cqw }
+  #quest #end-turn { height: 9cqw; font-size: 2.9cqw }
+  #quest #atlas { width: 15cqw; top: 1cqw; right: 1cqw }
+  .name, .pair .name { font-size: 1.75cqw }
   #actions kbd { display: none }
 }

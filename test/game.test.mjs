@@ -6,28 +6,110 @@ function frames(g, n) {
   for (let i = 0; i < n; i++) g.tick(1 / 60)
 }
 
-for (const mode of ['classic', 'rivals', 'friends']) test(`${mode}: all treats and clouds are reachable, no dead ends`, () => {
-  const g = new Game(mode)
-  for (g.level = 0; g.level < levels.length; g.level++) {
-    g.load()
+for (const mode of ['classic', 'rivals', 'friends']) test(`${mode}: all treats and clouds are reachable, no dead ends`, t => {
+  const layouts = new Set()
+  let index = 0
+  // Exercise every possible opening draw, including the last map in the pool.
+  t.mock.method(Math, 'random', () => (index + .5) / levels.length)
+  for (; index < levels.length; index++) {
+    const g = new Game(mode)
+    if (mode !== 'rivals') g.selectLevel(index)
+    assert.equal(g.mapIndex, index)
+    layouts.add(g.map.join(''))
     assert.equal(g.map.length, height)
     assert.ok(g.map.every(line => line.length === width))
     const reachable = new Set([g.pony.id])
     for (const id of reachable) {
       const exits = Object.keys(moves).filter(dir => g.open(id, dir))
-      assert.ok(exits.length >= 2, `dead end: ${id} in ${levels[g.level]}`)
+      assert.ok(exits.length >= 2, `dead end: ${id} in ${levels[index]}`)
       for (const dir of exits) reachable.add(neighbour(id, dir))
     }
     assert.ok([...g.food.keys()].every(id => reachable.has(id)))
     assert.ok(g.clouds.every(c => reachable.has(c.home)))
     assert.ok(g.players.every(p => reachable.has(p.home)))
+    assert.equal(reachable.size, g.map.join('').split('.').length - 1)
+    assert.equal([...g.food.values()].filter(i => i === 'apple' || i === 'berry').length, 8)
     if (mode !== 'classic') {
       assert.ok(g.clouds.length <= 3)
       assert.equal(g.map[8], '.'.repeat(width))
       assert.ok(g.map.every(line => line === [...line].reverse().join('')))
-      assert.equal([...g.food.values()].filter(i => i === 'apple' || i === 'berry').length, 8)
+      for (const [id, item] of g.food) {
+        const mirror = id + width - 1 - 2 * (id % width)
+        assert.equal(g.food.get(mirror), item === 'apple' ? 'berry' : item === 'berry' ? 'apple' : item)
+      }
     }
     assert.equal([...g.food.values()].filter(i => i === 'star').length, 4)
+  }
+  assert.equal(layouts.size, 7)
+})
+
+test('Rivals draws three distinct mazes, keeps them through pause and redraws on rematch', t => {
+  let draw = .99
+  t.mock.method(Math, 'random', () => draw)
+  const g = new Game('rivals')
+  assert.deepEqual(g.order, [6,5,4])
+  draw = 0
+  for (const index of [6,5,4]) {
+    g.selectLevel(0)
+    g.action()
+    g.action()
+    assert.equal(g.mapIndex, index)
+    const friends = new Game('friends')
+    friends.selectLevel(index)
+    assert.deepEqual(g.map, friends.map)
+    assert.deepEqual(g.food, friends.food)
+    g.steer('left')
+    g.steer('right', 1)
+    g.seconds = .01
+    frames(g, 1)
+    assert.equal(g.phase, index === 4 ? 'won' : 'cleared')
+    g.action()
+  }
+  assert.deepEqual(g.order, [0,1,2])
+})
+
+for (const mode of ['classic','friends']) test(`${mode}: choose a starting maze, then advance in order`, () => {
+  const g = new Game(mode)
+  g.selectLevel(3)
+  g.selectLevel(-1)
+  g.selectLevel(7)
+  for (let i = 3; i < 7; i++) {
+    assert.equal(g.level, i)
+    g.steer('right')
+    if (mode === 'friends') g.steer('right', 1)
+    g.selectLevel(0)
+    assert.equal(g.level, i)
+    g.food = new Map([[neighbour(g.pony.id, 'right'), 'berry']])
+    frames(g, 11)
+    assert.equal(g.phase, i === 6 ? 'won' : 'cleared')
+    g.action()
+    assert.equal(g.canSelect, i === 6)
+  }
+  assert.equal(g.level, 0)
+})
+
+test('Candy Carnival and Crystal Peaks have extra escape tunnels in both directions', () => {
+  for (const mode of ['classic','friends']) for (const [index, rows] of [[3,[4,8,12]], [5,[5,8]]]) {
+    const g = new Game(mode)
+    g.selectLevel(index)
+    assert.deepEqual(g.map.flatMap((r,y) => r[0] === '.' ? [y] : []), rows)
+    for (const y of rows) {
+      assert.ok(g.open(tile(0,y), 'left'))
+      assert.ok(g.open(tile(width-1,y), 'right'))
+    }
+  }
+})
+
+test('Classic fruit rescues a pony on its last heart only in the four later mazes', () => {
+  for (const index of levels.keys()) for (const lives of [1,2]) {
+    const g = new Game()
+    g.selectLevel(index)
+    g.lives = lives
+    g.pony.id = tile(2,8)
+    g.steer('right')
+    frames(g,11)
+    assert.equal(g.score, 50)
+    assert.equal(g.lives, index >= 3 ? 2 : lives)
   }
 })
 

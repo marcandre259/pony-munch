@@ -96,6 +96,10 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
     ['#719af7','#a9ceff','#ffd4ec','#ffebca'],
     ['#bc8af2','#ffc0dd','#ffe7ae','#fff5d5'],
     ['#524598','#946ace','#ffa2c5','#ffcaab'],
+    ['#ff838f','#ffc597','#ffe4af','#fff3db'],
+    ['#89f6ef','#42c9e3','#5385d7','#6956ad'],
+    ['#323275','#4164ba','#86c9ff','#ffe9fa'],
+    ['#8965e7','#d199ff','#ffc6ed','#ffe0b3'],
   ]
   skies[level].forEach((c, i) => gradient.addColorStop(i / 3, c))
   g.fillStyle = gradient
@@ -114,23 +118,74 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
     rect(g, x - 29 * s, y + s, 30 * s, 3, '#fff0f8')
     rect(g, x + 35 * s, y + 4 * s, 6 * s, 2, '#ffedf9')
   }
-  for (const left of [true, false]) {
+  if (level === 4) {
+    // Light shafts and little schools of fish.
+    for (let x = 0; x < W * 1.5; x += 42 + Math.floor(rnd() * 80)) {
+      for (let y = 0; y < H * .65; y++) rect(g, x - y * .45, y, 5 + Math.floor(y / 9), 1, '#ffffff19')
+    }
+    const fish = pixels([
+      '....oooo...o', '..oowoowo.oo', '.owowooowooo', '.oxowooowooo',
+      '..oowoowo.oo', '....oooo...o',
+    ], {o:'#ff975e', w:'#fff8db', x:ink})
+    for (let i = 0; i < 36; i++) {
+      const x = Math.floor(rnd() * W), y = Math.floor(rnd() * H * .65)
+      const r = 2 + i % 4
+      oval(x,y,r,r,'#cffdffab')
+      oval(x,y,r-1,r-1,'#55ccec')
+      rect(g,x-1,y-r+1,2,1,'#fff')
+    }
+    for (const side of [0,1]) {
+      g.save()
+      if (!side) { g.translate(W,0); g.scale(-1,1) }
+      for (let i = 0; i < 4; i++) {
+        g.drawImage(fish, Math.round(W * .81 + i * 20), Math.round(H * (.29 + side * .06) + [0,-10,7,-5][i]), 18,9)
+      }
+      g.restore()
+    }
+  } else if (level === 5) {
+    for (let x = 0; x < W; x++) {
+      const y = H * (.17 + .05 * Math.sin(x / 44) + .05 * Math.sin(x / 79))
+      const size = 18 + Math.floor(16 * rnd())
+      for (let j = 0; j < size; j++) {
+        g.fillStyle = `rgba(117,255,220,${.58 * (1 - j / size)})`
+        g.fillRect(x,Math.round(y) - j,1,1)
+      }
+    }
+  } else if (level === 6) {
+    const colors = ['#ff76a7','#ffb570','#fff285','#88f0ca','#83ceff','#b499fc']
+    for (let x = 0; x < W; x++) {
+      const y = H * (.04 + .48 * (1 - Math.sqrt(1 - (2 * x / W - 1) ** 2)))
+      colors.forEach((c,i) => rect(g,x,y+i*5,1,6,c))
+    }
+  }
+  if (level !== 4 && level !== 5) for (const left of [true, false]) {
     const at = (x: number) => left ? x : W - x
     puff(at(8), H * (left ? .276 : .235), 2)
     if (W > 390) puff(at(W * .18), H * (left ? .142 : .33), 1)
     puff(at(W * .067), H * (left ? .46 : .41), 1)
   }
-  for (let i = 0; i <= W + 60; i += 53) puff(i, H * .67 + rnd() * 18, 2)
+  if (level !== 4) for (let i = 0; i <= W + 60; i += 53) puff(i, H * .67 + rnd() * 18, 2)
 
   // Distant ridges and pine trees
-  for (let i = -20; i < W + 100; i += 65) {
+  if (level === 5) {
+    for (let x = 0; x < W + 65; x += 65) {
+      const top = Math.floor(H * (.3 + rnd() * .16))
+      for (let i = 0; i < H * .7 - top; i++) {
+        const r = Math.floor(i * .68)
+        const snow = i < 27 + 6 * Math.sin(i / 3)
+        rect(g,x-r,top+i,r*2+1,1,snow ? '#b7deff' : '#6664b6')
+        rect(g,x-r,top+i,r+Math.floor(i*.22),1,snow ? '#f4ffff' : '#999bea')
+        if (i < 32) rect(g,x-r,top+i,Math.ceil(r/3),1,'#fff')
+      }
+    }
+  } else if (level !== 4) for (let i = -20; i < W + 100; i += 65) {
     const y = H * (.52 + rnd() * .12)
     const radius = 35 + Math.floor(rnd() * 30)
     oval(i, y + 64, radius, 64, '#b39aed')
     oval(i - 5, y + 69, radius - 4, 68, '#d2b5fa')
     oval(i - 10, y + 11, 3, 6, '#e5cbff')
   }
-  for (let x = 0; x < W; x++) {
+  if (level !== 4) for (let x = 0; x < W; x++) {
     const y = Math.round(H * .68 + Math.sin(x / 43) * 10 + Math.cos(x / 13) * 3)
     if (rnd() < .22) {
       const ht = Math.floor(5 + rnd() * 13)
@@ -141,9 +196,9 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
     }
     rect(g, x, y, 1, H - y, '#9389db')
     const green = Math.round(H * .699 - Math.sin(x / 51) * 8)
-    rect(g, x, green, 1, H - green, '#8bd4be')
+    rect(g, x, green, 1, H - green, level === 5 ? '#a5caff' : level === 6 ? '#d8b6ff' : '#8bd4be')
   }
-  if (level === 1) {
+  if (level === 1 || level === 6) {
     function tower(x: number, y: number, size: number) {
       const r = size
       rect(g, x - r, y, 2 * r, 54, '#b282d4')
@@ -155,8 +210,8 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
         rect(g, x - 2, y + 10 + i * 13, 2, 5, '#fff597')
       }
       for (let i = 0; i <= r + 4; i++) {
-        rect(g, x - i, y - 2 * (r + 4 - i), 2 * i + 1, 2, '#9c4ba6')
-        rect(g, x - i, y - 2 * (r + 4 - i), i + 1, 2, '#e763aa')
+        rect(g, x - i, y - 2 * (r + 4 - i), 2 * i + 1, 2, level === 6 ? '#6155bd' : '#9c4ba6')
+        rect(g, x - i, y - 2 * (r + 4 - i), i + 1, 2, level === 6 ? '#6caaff' : '#e763aa')
       }
       const tip = y - 2 * (r + 4)
       rect(g, x, tip - 11, 1, 11, '#975177')
@@ -165,11 +220,12 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
       sparkle(g, x, tip, 3, '#fffb92')
     }
     for (const x of [Math.round(W * .095), Math.round(W * .905)]) {
-      const y = Math.round(H * .46)
+      const y = Math.round(H * (level === 6 ? .51 : .46))
+      if (level === 6) tower(x, y - 27, 18)
       tower(x - 23, y + 12, 8)
       tower(x + 22, y + 8, 9)
       tower(x, y - 4, 13)
-      puff(x, y + 52, 2)
+      puff(x, y + 52, level === 6 ? 1 : 2)
     }
   } else if (level === 2) {
     for (let x = 0; x < W; x += 27) {
@@ -185,37 +241,49 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
         sparkle(g, x + Math.round(rnd() * 12 - 6), y + 8, 2, '#fff2a6')
       }
     }
+  } else if (level === 3) {
+    for (let x = 0; x < W; x++) {
+      const y = H * .09 + 12 * Math.sin(Math.PI * (x % 120) / 120)
+      rect(g,x,y,1,1,'#bd557f')
+      const flag = Math.floor(x / 14) % 4, dx = Math.abs(x % 14 - 7)
+      if (dx < 6) rect(g,x,y+1,1,12-dx*2,['#ff5e8c','#fff7d6','#4fcacd','#ffdc53'][flag])
+    }
+    for (let x = 4; x < W + 42; x += 41) {
+      const y = Math.floor(H * (.37 + rnd() * .18))
+      const r = 13 + Math.floor(rnd() * 7)
+      const color = rnd() < .5 ? '#ff5382' : '#26beb3'
+      rect(g,x-2,y,5,H-y,'#b55e8f')
+      rect(g,x-1,y,3,H-y,'#fff2de')
+      oval(x,y,r+2,r+2,'#c45384')
+      oval(x,y,r+1,r+1,'#fff4e8')
+      for (let i = 0; i < 520; i++) {
+        const a = i / 44, d = i * (r - 2) / 520
+        rect(g,x+d*Math.cos(a)-1,y+d*Math.sin(a)-1,3,3,color)
+      }
+      sparkle(g,x-r+3,y-6,4,'#fff')
+    }
+  } else if (level === 4) {
+    for (let x = 0; x < W; x += 14) {
+      const y = Math.floor(H * (.43 + rnd() * .28))
+      const c = ['#35469a','#25b2ae','#fa7896','#feac82'][Math.floor(rnd()*4)]
+      const trunk = (dx: number, top: number, bottom: number, radius: number) => {
+        rect(g,dx-radius,top,radius*2+1,bottom-top,c)
+        oval(dx,top,radius,radius,c)
+        rect(g,dx-radius,top,1,bottom-top,'#ffffff4d')
+        rect(g,dx+radius,top,1,bottom-top,'#42236a3d')
+        rect(g,dx-1,top-radius,2,1,'#fffada99')
+      }
+      trunk(x,y,H,3)
+      for (const side of [-1,1]) {
+        const branch = y + (side === 1 ? 18 : 30) + Math.floor(rnd()*10)
+        rect(g,x+Math.min(side*9,0),branch,10,5,c)
+        trunk(x+side*9,branch-12,branch+4,2)
+        rect(g,x+side*9-1,branch-6,7,3,c)
+        trunk(x+side*9+5,branch-9,branch-3,1)
+      }
+    }
   }
   const lawn = Math.round(H * .812)
-  for (let x = 0; x < W + 20; x += 13) {
-    const y = lawn - Math.round(10 + rnd() * 21)
-    const r = Math.floor(12 + rnd() * 12)
-    oval(x, y + 20, r + 1, 30, '#379696')
-    oval(x, y + 16, r, 25, '#63c88e')
-    oval(x, y + 2, r - 3, 10, '#90de88')
-    oval(x - 3, y - 4, 3, 2, '#c2f389')
-    oval(x + 5, y, 2, 1, '#c2f389')
-  }
-  // Fence
-  rect(g, 0, lawn - 10, W, 7, '#aa6480')
-  rect(g, 0, lawn - 9, W, 4, '#ffcd99')
-  rect(g, 0, lawn - 9, W, 1, '#fff4ca')
-  for (let x = 6; x < W; x += 24) {
-    rect(g, x - 1, lawn - 15, 9, 17, '#ae6985')
-    rect(g, x + 1, lawn - 17, 5, 2, '#ae6985')
-    rect(g, x, lawn - 14, 7, 16, '#efa484')
-    rect(g, x, lawn - 14, 5, 14, '#ffe4ae')
-    rect(g, x + 1, lawn - 16, 5, 2, '#fffbd2')
-    rect(g, x + 2, lawn - 10, 2, 2, '#b07782')
-  }
-  rect(g, 0, lawn, W, H - lawn, '#9ce475')
-  rect(g, 0, lawn, W, 3, '#dcf58b')
-  for (let i = 0; i < W * .95; i++) {
-    const x = rnd() * W, y = lawn + rnd() * (H - lawn)
-    const c = rnd() > .4 ? '#78d16d' : '#d6f58b'
-    rect(g, x, y, Math.floor(rnd() * 6) + 1, 1, c)
-    if (i % 2) rect(g, x + 2, y - 1, 1, 2, c)
-  }
   function flower(x: number, y: number, big: boolean) {
     const c = ['#fffef1','#ff8da9','#ffe06b','#ffb7cd'][Math.floor(rnd() * 4)]
     const d = big ? 2 : 1
@@ -227,7 +295,53 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
     rect(g, x - d * 2, y - d, 5 * d, 2 * d, c)
     rect(g, x, y, d, d, '#ff9e33')
   }
-  for (let i = 0; i < W / 18; i++) flower(rnd() * W, lawn + rnd() * (H - lawn), false)
+  if (level < 4) {
+    for (let x = 0; x < W + 20; x += 13) {
+      const y = lawn - Math.round(10 + rnd() * 21)
+      const r = Math.floor(12 + rnd() * 12)
+      oval(x, y + 20, r + 1, 30, '#379696')
+      oval(x, y + 16, r, 25, '#63c88e')
+      oval(x, y + 2, r - 3, 10, '#90de88')
+      oval(x - 3, y - 4, 3, 2, '#c2f389')
+      oval(x + 5, y, 2, 1, '#c2f389')
+    }
+    // Fence
+    rect(g, 0, lawn - 10, W, 7, '#aa6480')
+    rect(g, 0, lawn - 9, W, 4, '#ffcd99')
+    rect(g, 0, lawn - 9, W, 1, '#fff4ca')
+    for (let x = 6; x < W; x += 24) {
+      rect(g, x - 1, lawn - 15, 9, 17, '#ae6985')
+      rect(g, x + 1, lawn - 17, 5, 2, '#ae6985')
+      rect(g, x, lawn - 14, 7, 16, '#efa484')
+      rect(g, x, lawn - 14, 5, 14, '#ffe4ae')
+      rect(g, x + 1, lawn - 16, 5, 2, '#fffbd2')
+      rect(g, x + 2, lawn - 10, 2, 2, '#b07782')
+    }
+    rect(g, 0, lawn, W, H - lawn, '#9ce475')
+    rect(g, 0, lawn, W, 3, '#dcf58b')
+    for (let i = 0; i < W * .95; i++) {
+      const x = rnd() * W, y = lawn + rnd() * (H - lawn)
+      const c = rnd() > .4 ? '#78d16d' : '#d6f58b'
+      rect(g, x, y, Math.floor(rnd() * 6) + 1, 1, c)
+      if (i % 2) rect(g, x + 2, y - 1, 1, 2, c)
+    }
+    for (let i = 0; i < W / 18; i++) flower(rnd() * W, lawn + rnd() * (H - lawn), false)
+  } else {
+    const [shade, base, light] = level === 4 ? ['#e98788','#ffbe92','#ffebaa'] :
+      level === 5 ? ['#8ea0ef','#c3e5ff','#f8ffff'] : ['#c794ec','#ffe0f3','#fffaff']
+    rect(g,0,lawn,W,H-lawn,base)
+    for (let x = 0; x <= W + 15; x += 18) {
+      const y = lawn - Math.round(rnd() * 14)
+      oval(x,y,22,17,shade)
+      oval(x,y+4,21,18,light)
+      oval(x,y+12,22,16,base)
+    }
+    for (let i = 0; i < W / 4; i++) {
+      const x = Math.floor(rnd() * W), y = lawn + Math.floor(rnd() * (H-lawn))
+      if (i % 5) rect(g,x,y,4,1,i % 2 ? shade : light)
+      else sparkle(g,x,y,2,light)
+    }
+  }
   const board = document.querySelector('.cabinet')!.getBoundingClientRect()
   const footer = [...document.querySelectorAll<HTMLElement>('footer > div')].find(el => el.offsetWidth)!.getBoundingClientRect()
   const gap = board.left / scale
@@ -246,11 +360,11 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
     button.style.left = `${100 * ((i ? W - mid : mid) - pw / 2) / W}%`
   })
   for (const x of [mid, W - mid]) {
-    oval(x, foot - pw * .025, Math.floor(pw * .4), Math.max(2, Math.floor(pw * .05)), '#61c475')
+    oval(x, foot - pw * .025, Math.floor(pw * .4), Math.max(2, Math.floor(pw * .05)), level < 4 ? '#61c475' : '#68419544')
     sparkle(g, Math.round(x - pw * .36), Math.round(foot - pw * .73), 3, '#fffde3')
     sparkle(g, Math.round(x + pw * .37), Math.round(foot - pw * .88), 4, '#fff5a5')
   }
-  for (let x = 0; x < W + 9; x += 9) {
+  if (level < 4) for (let x = 0; x < W + 9; x += 9) {
     const y = H - Math.floor(rnd() * 8)
     oval(x, y + 4, 10, 9, '#62c46d')
     oval(x, y, 7, 4, '#83d95f')

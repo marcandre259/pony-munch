@@ -67,7 +67,30 @@ header {
   text-shadow: 0 .16cqw #fff3ff;
 }
 .stat span canvas { width: 4.25cqw }
-strong {
+#stage { position: relative; min-height: 7cqw }
+#maze-name { font-size: 1.22cqw; line-height: 1.6; white-space: nowrap }
+#maze-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+#stage:has(select:enabled) #level::after {
+  content: "";
+  display: inline-block;
+  margin-left: .8cqw;
+  border: .7cqw solid transparent;
+  border-bottom: none;
+  border-top-color: currentColor;
+}
+#stage:has(select:enabled:hover, select:focus-visible) {
+  outline: .3cqw solid #a969c8;
+  outline-offset: .35cqw;
+  border-radius: .65cqw;
+}
+.stat strong {
   display: block;
   color: var(--ink);
   font-weight: normal;
@@ -234,7 +257,12 @@ kbd {
   header { height: 13cqw }
   .stat { font-size: 1.76cqw }
   .stat span canvas { width: 4.4cqw }
-  strong { font-size: 2.52cqw; height: 2.8cqw }
+  #stage { min-height: 10cqw; width: 17.4cqw; justify-content: center; text-align: center }
+  #stage #flag { display: none }
+  #maze-name { font-size: 1.6cqw; line-height: 1.3; white-space: normal; height: auto }
+  #level { white-space: nowrap; font-size: 1.55cqw }
+  .stat .portrait canvas { width: 5.6cqw }
+  .stat strong { font-size: 2.52cqw; height: 2.8cqw }
   .buttons button { width: 7.5cqw; height: 7.5cqw }
   .buttons canvas { width: 4.2cqw }
   .panel { width: 79cqw }

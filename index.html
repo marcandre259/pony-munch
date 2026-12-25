@@ -33,6 +33,7 @@
         </div>
         <div id="q-map">
           <canvas id="keep" tabindex="0" aria-label="Dungeon map. Use arrows or WASD to walk. Bump enemies to attack. Press ? for help."></canvas>
+          <button id="atlas" aria-label="Open explored map (V)" title="Explored map (V)"><canvas id="mini"></canvas></button>
         </div>
         <div id="q-notes">
           <div id="inspection"></div>
@@ -41,14 +42,23 @@
         <aside>
           <div id="turn"></div>
           <div id="heroes"></div>
+          <div id="budget" aria-live="polite"></div>
           <div id="actions">
-            <button data-act="bolt"></button>
-            <button data-act="frost"></button>
-            <button data-act="blink"></button>
+            <button data-act="1"></button>
+            <button data-act="2"></button>
+            <button data-act="3"></button>
+            <button data-act="4"></button>
             <button data-act="guard"></button>
+            <button data-act="watch"></button>
+            <button data-act="skills"></button>
             <button data-act="bag"></button>
+            <button data-act="dash"></button>
+            <button data-act="disengage"></button>
           </div>
-          <div id="q-goal"></div>
+          <div class="q-next">
+            <button id="q-goal"></button>
+            <button id="end-turn"></button>
+          </div>
         </aside>
         <dialog id="popup" aria-labelledby="popup-title">
           <h2 id="popup-title"></h2>
@@ -59,7 +69,11 @@
         <header>
           <div class="stat"><span id="star"></span><div><span id="score-label">Score</span><strong id="score">000000</strong></div></div>
           <div class="stat"><span id="best-icon"></span><div><span id="best-label">Best</span><strong id="best">000000</strong></div></div>
-          <div class="stat"><span id="flag"></span><div>Level<strong id="level">01</strong></div></div>
+          <div class="stat" id="stage">
+            <span id="flag"></span>
+            <div><span id="level"></span><strong id="maze-name"></strong></div>
+            <select id="maze-select" aria-label="Choose starting maze" title="Choose starting maze"></select>
+          </div>
           <div class="stat" id="hearts"><div>Lives<strong id="lives"></strong></div></div>
           <div class="stat" id="timer" hidden><div>Time<strong id="seconds"></strong></div></div>
           <div class="buttons">

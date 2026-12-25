@@ -1,4 +1,4 @@
-import { apple, berry, cloud, ink, peel, pony, rect, sparkle, star, surface, type Pen } from './art'
+import { apple, berry, cloud, heart, ink, peel, pony, rect, sparkle, star, surface, type Pen } from './art'
 import { col, Game, height, position, row, width, type Actor } from './game'
 
 const w = width * 16, h = height * 16
@@ -8,6 +8,17 @@ const clouds = Array.from({ length: 5 }, (_, n) => cloud(n % 4, n === 4))
 const food = { berry, apple, star }
 const rainbow = ['#ff6aa5','#ffda6c','#78ffcd','#6dc9ff','#cb8dff']
 const team = ['#ff82b5', '#65eaff']
+// Edge, highlight, top, face, shade, bottom and sparkle.
+const walls = [
+  ['#6240ba','#ffe2ff','#dba4ff','#af75f5','#9059e0','#6639b6','#ce97ff'],
+  ['#903c9c','#fff0ee','#ffbadd','#fd87c8','#db5cba','#a242a3','#ffb3d8'],
+  ['#3f58bb','#e5feff','#9feeff','#6ec9f8','#508ce6','#4656b6','#abf7f6'],
+  ['#ad3167','#fff6da','#ffb9b6','#ff7888','#e64b78','#b7336c','#ffd5bf'],
+  ['#265994','#e0fff0','#91fbe0','#45d9c2','#249fb6','#3071a9','#8dffe0'],
+  ['#4a53ac','#f4ffff','#c8f6ff','#9ad8ff','#7192f6','#635cd5','#edfffd'],
+  ['#a34870','#fffde7','#ffed9e','#ffbd59','#f08751','#bd5363','#fff5ad'],
+]
+const rings = [walls[1], walls[6], walls[4], walls[2], walls[0]]
 
 function maze(game: Game) {
   const g = surface(w, h)
@@ -27,12 +38,13 @@ function maze(game: Game) {
       solid[y * w + x] = 1
     }
   }
-  const [edge, light, top, face, shade, bottom, accent] = [
-    ['#6240ba','#ffe2ff','#dba4ff','#af75f5','#9059e0','#6639b6','#ce97ff'],
-    ['#903c9c','#fff0ee','#ffbadd','#fd87c8','#db5cba','#a242a3','#ffb3d8'],
-    ['#3f58bb','#e5feff','#9feeff','#6ec9f8','#508ce6','#4656b6','#abf7f6'],
-  ][game.level]
-  rect(g, 0, 0, w, h, '#231944')
+  const stage = game.mapIndex
+  function palette(x: number, y: number) {
+    if (stage !== 6) return walls[stage]
+    const depth = Math.min(x, w - 1 - x, y, h - 1 - y)
+    return rings[Math.round(depth / 32)]
+  }
+  rect(g, 0, 0, w, h, stage === 4 ? '#102e4e' : stage === 5 ? '#191f4e' : '#231944')
   for (let n = 0; n < 500; n++) {
     rect(g, (n * 7919) % w, (n * 2711) % h, 1, 1, '#382758')
   }
@@ -43,9 +55,15 @@ function maze(game: Game) {
         if (solid[i - w] || solid[i - w * 2]) rect(g, x, y, 1, 1, '#160f33')
         continue
       }
-      const color = !solid[i + w] ? edge : !solid[i - w] ? light :
+      const [edge, light, top, face, shade, bottom] = palette(x, y)
+      let color = !solid[i + w] ? edge : !solid[i - w] ? light :
         !solid[i + w * 2] ? bottom : !solid[i - 1] ? top : !solid[i + 1] ? shade :
         !solid[i - 2 * w] ? top : !solid[i + w * 3] ? shade : face
+      if (color === face) {
+        if (stage === 3 && (x + y) % 16 < 5) color = top
+        if (stage === 4 && x % 10 === 4 && y % 8 === 4) color = top
+        if (stage === 5 && (x + y) % 23 < 3) color = top
+      }
       rect(g, x, y, 1, 1, color)
       if (color === light && solid[i + 2] === 0) rect(g, x, y, 1, 1, top)
     }
@@ -54,6 +72,7 @@ function maze(game: Game) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x
       if (solid[i] && !solid[i - w] && !solid[i - 1] && solid[i + 4]) {
+        const light = palette(x, y)[1]
         rect(g, x + 1, y + 1, 3, 1, light)
         rect(g, x + 5, y + 1, 1, 1, light)
       }
@@ -67,6 +86,7 @@ function maze(game: Game) {
       while (wall(end + 1, v) && wall(end + 1, v + 1)) end++
       const x = (end + u + 1) * 8, y = (v + 1) * 16 - 1
       if (x < 20 || x > w - 20) continue
+      const [, light,,, shade,, accent] = palette(x, y)
       sparkle(g, x, y + 1, 5, shade)
       sparkle(g, x, y, 4, light)
       for (const d of [-9, 9]) sparkle(g, x + d, y, 1, accent)
@@ -107,6 +127,7 @@ export class Board {
       } else {
         if (game.fruitRush) sparkle(g, x + 11, y - 8, Math.round(6 + Math.sin(time / 85) * 3), '#fffaae')
         g.drawImage(food[item], x - 14, y - 13, 28, 26)
+        if (game.fruitHeals && game.lives === 1) g.drawImage(heart, x + 4, y - 18, 14, 12)
       }
     }
     const draw = (a: Actor, fn: (x: number, y: number) => void) => {

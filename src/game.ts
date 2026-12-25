@@ -1,3 +1,6 @@
+import { courses, levels, lineup } from './mazes.ts'
+export { levels }
+export const maps = courses.map(maze => maze.classic)
 export const width = 25, height = 17
 export const moves = {
   left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1],
@@ -11,77 +14,6 @@ export type Mode = 'classic' | 'rivals' | 'friends'
 export const tricks = ['Bubble', 'Magnet', 'Banana', 'Mischief', 'Shield', 'Whistle'] as const
 export type Trick = typeof tricks[number]
 export const recharge = 10
-export const levels = ['Strawberry Fields', 'Cloud Castle', 'Moonlit Woods']
-
-// Each row includes the centre tile. Mirror the rest to form the right half.
-const garden = [
-  '#############',
-  '#.....#.....#',
-  '#.###.#.###.#',
-  '#.###.#.###.#',
-  '#............',
-  '###.#.###.###',
-  '###.#...#...#',
-  '###.###.###.#',
-  '....#........',
-  '###.#.###.###',
-  '###.#...#.###',
-  '#.....#......',
-  '#.###.###.###',
-  '#...#.....#..',
-  '#.#.###.###.#',
-  '#...........#',
-  '#############',
-]
-const castle = [
-  '#############',
-  '#...........#',
-  '#.###.#####.#',
-  '#.#...#......',
-  '#.#.###.#.###',
-  '#.......#...#',
-  '###.###.###.#',
-  '###.#...###.#',
-  '....#........',
-  '###.###.#.###',
-  '###.....#...#',
-  '#...###.###.#',
-  '#.###........',
-  '#.....#.#####',
-  '#.###.#.#####',
-  '#............',
-  '#############',
-]
-const woods = [
-  '#############',
-  '#...#........',
-  '#.#.#.###.###',
-  '#.#...#...#..',
-  '#.###.#.###.#',
-  '#...#........',
-  '###.###.###.#',
-  '###...#.###.#',
-  '....#........',
-  '###.###.#.###',
-  '#...#...#...#',
-  '#.###.#####.#',
-  '#.....#......',
-  '#.###.#.#.###',
-  '#.###...#...#',
-  '#.....#####..',
-  '#############',
-]
-export const maps = [garden, castle, woods].map(rows =>
-  rows.map(row => row + [...row].reverse().slice(1).join('')))
-// Open the centre lane and add mirrored shortcuts between long loops.
-const shortcuts = [
-  [[6, 1], [12, 1], [3, 2], [3, 3], [5, 7], [11, 9], [11, 10], [7, 12], [4, 13], [12, 15]],
-  [[12, 1], [3, 2], [6, 3], [8, 5], [5, 6], [11, 9], [8, 10], [3, 12], [10, 13], [10, 14]],
-  [[4, 1], [6, 3], [10, 3], [5, 6], [11, 9], [4, 10], [9, 11], [6, 12], [11, 13], [12, 14]],
-]
-const duoMaps = maps.map((map, level) => map.map((line, y) =>
-  [...line].map((c, x) => y === 8 || shortcuts[level].some(([u, v]) =>
-    y === v && Math.min(x, width - 1 - x) === u) ? '.' : c).join('')))
 export const tile = (x: number, y: number) => y * width + x
 export const col = (id: number) => id % width
 export const row = (id: number) => Math.floor(id / width)
@@ -139,7 +71,23 @@ export class Game {
   }
   private beforePause: 'ready' | 'playing' = 'ready'
   sound: (name: Sound) => void = () => {}
-  get map() { return (this.mode === 'classic' ? maps : duoMaps)[this.level] }
+  order: readonly number[] = []
+  get mapIndex() { return this.order[this.level] }
+  get map() {
+    const maze = courses[this.mapIndex]
+    return this.mode === 'classic' ? maze.classic : maze.multiplayer
+  }
+  get canSelect() {
+    return this.mode !== 'rivals' && this.phase === 'ready' && !this.score && this.lives === 3
+  }
+  get fruitHeals() {
+    return this.mode === 'friends' || (this.mode === 'classic' && this.level >= 3 && this.lives === 1)
+  }
+  selectLevel(index: number) {
+    if (!this.canSelect || !Number.isInteger(index) || !levels[index]) return
+    this.level = index
+    this.load()
+  }
   get pony() { return this.players[0] }
   get power() { return Math.max(...this.players.map(p => p.power)) }
   get score() { return this.players.reduce((sum, p) => sum + p.score, 0) }
@@ -150,11 +98,7 @@ export class Game {
     this.seconds = 60
     this.food.clear()
     this.fruit.clear()
-    const treats = [
-      [[5, 4], [9, 11], [3, 8], [7, 15]],
-      [[5, 5], [7, 10], [3, 8], [7, 15]],
-      [[5, 5], [9, 12], [3, 8], [7, 14]],
-    ][this.level]
+    const treats = courses[this.mapIndex].fruit
     this.map.forEach((line, y) => [...line].forEach((c, x) => {
       if (c === '#' || (y === 8 && Math.abs(x - 12) < (this.mode === 'classic' ? 3 : 4))) return
       const side = Math.min(x, width - 1 - x)
@@ -176,20 +120,14 @@ export class Game {
       p.score = this.players[i]?.score ?? 0
       return p
     })
-    const starts = this.mode === 'classic' ? [
-      [[3, 4], [17, 4], [5, 11], [21, 11]],
-      [[3, 5], [17, 3], [5, 12], [21, 10]],
-      [[3, 3], [17, 5], [5, 12], [21, 12]],
-    ][this.level] : [
-      [[3, 4], [21, 4]],
-      [[3, 5], [21, 5]],
-      [[3, 5], [21, 5], [12, 12]],
-    ][this.level]
+    const maze = courses[this.mapIndex]
+    const starts = this.mode === 'classic' ? maze.solo : maze.duo
     this.clouds = starts.map(([x, y], i) => actor(tile(x, y), i % 2 ? 'left' : 'right'))
   }
 
   restart(mode = this.mode) {
     this.mode = mode
+    this.order = lineup(mode === 'rivals')
     this.players = []
     this.level = 0
     this.lives = 3
@@ -281,7 +219,7 @@ export class Game {
       const active = this.players.filter(p => !p.rest && !p.grace)
       const target = active.find(p => p.whistle) ?? active.sort((p, q) => distance(a, p) - distance(a, q))[0]
       const wander = this.mode === 'classic' ? .42 : .56
-      if (!target || (!target.whistle && Math.random() < wander - this.level * 0.08)) {
+      if (!target || (!target.whistle && Math.random() < wander - this.difficulty * .08)) {
         a.dir = paths[Math.floor(Math.random() * paths.length)]
       } else {
         const gap = (dir: Direction) => distance({ ...a, id: neighbour(a.id, dir), fraction: 0 }, target)
@@ -320,7 +258,7 @@ export class Game {
     }
     if (item === 'star') {
       for (const p of this.mode === 'friends' ? this.players : eaters) p.power = 7
-    } else if (this.mode === 'friends' && (item === 'berry' || item === 'apple')) {
+    } else if (this.fruitHeals && (item === 'berry' || item === 'apple')) {
       this.lives = Math.min(3, this.lives + 1)
     }
     if (this.mode === 'friends' && this.food.size === 10) {
@@ -331,7 +269,7 @@ export class Game {
   }
 
   private finishLevel() {
-    this.phase = this.level === levels.length - 1 ? 'won' : 'cleared'
+    this.phase = this.level === this.order.length - 1 ? 'won' : 'cleared'
     this.sound('win')
   }
 
@@ -386,6 +324,11 @@ export class Game {
     return old !== p.id
   }
 
+  // Keep the original opening pace. Later clouds still leave room to outrun them.
+  private get difficulty() {
+    return this.level <= 2 ? this.level : 2 + (this.level - 2) * (this.mode === 'classic' ? .25 : .45)
+  }
+
   // The renderer supplies steps of at most 1/60 s so collisions cannot skip a tile.
   tick(dt: number) {
     if (this.phase === 'hurt') {
@@ -419,7 +362,7 @@ export class Game {
         cloud.rest -= dt
         continue
       }
-      const speed = this.mode === 'classic' ? 3.15 + this.level * .38 : 2.8 + this.level * .25
+      const speed = this.mode === 'classic' ? 3.15 + this.difficulty * .38 : 2.8 + this.difficulty * .25
       this.advance(cloud, dt * (this.players.every(p => p.power) ? 2.3 : speed))
       const touching = this.players.filter(p => !p.rest && distance(p, cloud) <= .8)
       const catchers = touching.filter(p => p.power)
