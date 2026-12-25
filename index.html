@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#91b5ff" />
+    <link rel="icon" href="data:," />
+    <title>Pony Munch!</title>
+  </head>
+  <body>
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <button class="pick" aria-label="Play as Blossom, the pink pony" title="Play as Blossom"></button>
+    <button class="pick" aria-label="Play as Skye, the blue pony" title="Play as Skye"></button>
+    <main>
+      <h1 aria-label="Pony Munch!"><canvas id="title" width="139" height="17"></canvas></h1>
+      <nav aria-label="Game mode">
+        <button data-mode="classic" aria-pressed="true">1P Classic</button>
+        <button data-mode="rivals" aria-pressed="false">2P Rivals</button>
+        <button data-mode="friends" aria-pressed="false">2P Best Friends</button>
+        <button data-mode="dungeon" aria-pressed="false">Dungeons</button>
+      </nav>
+      <section id="quest" hidden aria-label="Starfall Keep, a turn-based dungeon adventure">
+        <div class="q-head">
+          <div id="floor-icon"></div>
+          <div class="q-title"><span id="depth"></span><div id="place"></div></div>
+          <div id="party" aria-label="Dungeon players">
+            <button data-party="solo">Solo</button>
+            <button data-party="coop">Co-op</button>
+          </div>
+          <button id="q-sound" title="Mute sound (M)" aria-label="Mute sound"></button>
+          <button id="guide" title="How to play (?)" aria-label="How to play">?</button>
+          <button id="new-run" title="New run (R)" aria-label="New run">&#8635;</button>
+        </div>
+        <div id="q-map">
+          <canvas id="keep" tabindex="0" aria-label="Dungeon map. Use arrows or WASD to walk. Bump enemies to attack. Press ? for help."></canvas>
+        </div>
+        <div id="q-notes">
+          <div id="inspection"></div>
+          <button id="journal" title="Open adventure log"></button>
+        </div>
+        <aside>
+          <div id="turn"></div>
+          <div id="heroes"></div>
+          <div id="actions">
+            <button data-act="bolt"></button>
+            <button data-act="frost"></button>
+            <button data-act="blink"></button>
+            <button data-act="guard"></button>
+            <button data-act="bag"></button>
+          </div>
+          <div id="q-goal"></div>
+        </aside>
+        <dialog id="popup" aria-labelledby="popup-title">
+          <h2 id="popup-title"></h2>
+          <div id="popup-body"></div>
+        </dialog>
+      </section>
+      <section class="cabinet" aria-label="Pony Munch arcade game">
+        <header>
+          <div class="stat"><span id="star"></span><div><span id="score-label">Score</span><strong id="score">000000</strong></div></div>
+          <div class="stat"><span id="best-icon"></span><div><span id="best-label">Best</span><strong id="best">000000</strong></div></div>
+          <div class="stat"><span id="flag"></span><div>Level<strong id="level">01</strong></div></div>
+          <div class="stat" id="hearts"><div>Lives<strong id="lives"></strong></div></div>
+          <div class="stat" id="timer" hidden><div>Time<strong id="seconds"></strong></div></div>
+          <div class="buttons">
+            <button id="sound" aria-label="Mute sound" title="Mute sound (M)"></button>
+            <button id="pause" aria-label="Pause" title="Pause (Space)"></button>
+          </div>
+        </header>
+        <div class="screen">
+          <div id="board" role="application" aria-label="Guide your pony with arrow keys or WASD. Collect all treats and dodge storm clouds. Stars let you catch clouds."></div>
+          <div id="overlay" hidden>
+            <div class="panel" aria-live="polite">
+              <h2></h2>
+              <p></p>
+              <button id="action"></button>
+              <button id="reset">Restart</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <footer>
+        <div class="keys">
+          <div id="arrows"></div><span>Move</span>
+          <button data-key="Space">Space</button><span>Pause</span>
+          <button data-key="r">R</button><span>Restart</span>
+        </div>
+        <div class="touch">
+          <button data-key="ArrowLeft" aria-label="Left"></button>
+          <button data-key="ArrowUp" aria-label="Up"></button>
+          <button data-key="ArrowDown" aria-label="Down"></button>
+          <button data-key="ArrowRight" aria-label="Right"></button>
+        </div>
+        <div id="duo" hidden>
+          <div class="player">
+            <span>Blossom</span><kbd>WASD</kbd>
+            <button id="trick0"><kbd>Shift</kbd><span></span></button>
+          </div>
+          <div class="player">
+            <span>Skye</span><kbd>Arrows</kbd>
+            <button id="trick1"><kbd>Enter</kbd><span></span></button>
+          </div>
+          <div id="hint"></div>
+        </div>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
