@@ -1,5 +1,6 @@
 import { apple, berry, cloud, heart, ink, peel, pony, rect, sparkle, star, surface, type Pen } from './art'
-import { col, Game, height, position, row, width, type Actor } from './game'
+import { col, Game, height, moves, personalities, position, row, width, type Actor, type Direction } from './game'
+import { arrow, drawTrap, prizes, terrain } from './arcade-art'
 
 const w = width * 16, h = height * 16
 const ponies = [false, true].map(blue => Array.from({ length: 8 }, (_, n) =>
@@ -8,6 +9,21 @@ const clouds = Array.from({ length: 5 }, (_, n) => cloud(n % 4, n === 4))
 const food = { berry, apple, star }
 const rainbow = ['#ff6aa5','#ffda6c','#78ffcd','#6dc9ff','#cb8dff']
 const team = ['#ff82b5', '#65eaff']
+const directions = Object.keys(moves) as Direction[]
+function caption(g: Pen, x: number, y: number, text: string, color = '#fff3a1') {
+  g.save()
+  g.font = '15px "Press Start 2P"'
+  g.textAlign = 'center'
+  const pad = 8*text.length+2
+  x = Math.round(Math.min(w*2-pad,Math.max(pad,x)))
+  y = Math.round(Math.max(24,y))
+  g.lineWidth = 5
+  g.strokeStyle = '#271442'
+  g.strokeText(text,x,y)
+  g.fillStyle = color
+  g.fillText(text,x,y)
+  g.restore()
+}
 // Edge, highlight, top, face, shade, bottom and sparkle.
 const walls = [
   ['#6240ba','#ffe2ff','#dba4ff','#af75f5','#9059e0','#6639b6','#ce97ff'],
@@ -110,11 +126,13 @@ export class Board {
     }
     g.imageSmoothingEnabled = false
     g.drawImage(this.backdrop, 0, 0, w * 2, h * 2)
+    terrain(g,game,time)
     for (const [id, item] of game.food) {
       const x = col(id) * 32 + 16, y = row(id) * 32 + 16
-      if (game.mode !== 'classic' && game.food.size <= 10) {
+      if (game.food.size <= 10) {
         sparkle(g, x, y, 10 + Math.round(3 * Math.sin(time / 120)), '#ff87bc')
       }
+      if (game.drops.has(id)) continue
       if (item === 'dot') {
         rect(g, x - 3, y - 3, 6, 6, '#ffad80')
         rect(g, x - 3, y - 3, 6, 4, '#ffe2a5')
@@ -127,8 +145,15 @@ export class Board {
       } else {
         if (game.fruitRush) sparkle(g, x + 11, y - 8, Math.round(6 + Math.sin(time / 85) * 3), '#fffaae')
         g.drawImage(food[item], x - 14, y - 13, 28, 26)
-        if (game.fruitHeals && game.lives === 1) g.drawImage(heart, x + 4, y - 18, 14, 12)
+        if (game.fruitHeals && game.lives < game.rules.hearts) g.drawImage(heart, x + 4, y - 18, 14, 12)
       }
+    }
+    for (const [id,item] of game.drops) {
+      const x=col(id)*32+16, y=row(id)*32+16+Math.round(Math.sin(time/144)*2)
+      const pulse=game.dropTime<2 && Math.floor(time/140)%2
+      sparkle(g,x,y,23,pulse?'#ff7394':'#ffdf70')
+      g.drawImage(prizes[item],x-15,y-15,30,30)
+      sparkle(g,x+13,y-11,pulse?2:5,'white')
     }
     const draw = (a: Actor, fn: (x: number, y: number) => void) => {
       const pos = position(a)
@@ -136,17 +161,24 @@ export class Board {
       fn(x, y)
       if (x < 30 || x > 2 * w - 30) fn(x + (x < 30 ? 2 * w : -2 * w), y)
     }
-    for (const { id, owner } of game.peels) {
+    for (const { id, owner, kind, life } of game.traps) {
       const x = col(id) * 32, y = row(id) * 32
       rect(g, x + 6, y + 27, 20, 3, team[game.players.indexOf(owner)])
-      g.drawImage(peel, x + 2, y + 3, 28, 24)
+      if (life<1 && Math.floor(time/150)%2) g.globalAlpha=.55
+      if (kind==='Fence') drawTrap(g,x+16,y+16,game.open(id,'left') && game.open(id,'right'))
+      else if (kind==='Banana') g.drawImage(peel, x + 2, y + 3, 28, 24)
+      else {
+        g.drawImage(apple,x+2,y+2,28,26)
+        for (const o of [10,19]) rect(g,x+o,y+13,3,5,ink)
+      }
+      g.globalAlpha=1
     }
     game.players.forEach((p, index) => {
       const trail = this.trails[index]
-      if (p.power && time - this.lastTrail > 25) {
+      if ((p.power || p.dash) && time - this.lastTrail > 25) {
         trail.unshift(position(p))
         trail.length = Math.min(15, trail.length)
-      } else if (!p.power) trail.length = 0
+      } else if (!p.power && !p.dash) trail.length = 0
       trail.forEach(({ x, y }, i) => {
         g.globalAlpha = 0.87 - i * 0.055
         rect(g, x * 32 + 10, y * 32 + 10, 12, 12, rainbow[i % 5])
@@ -155,10 +187,25 @@ export class Board {
     if (time - this.lastTrail > 25) this.lastTrail = time
     g.globalAlpha = 1
     game.clouds.forEach((c, i) => {
-      if (c.rest > 0) return
+      if (c.rest > .85) return
       const scared = game.players.every(p => p.power > 1.8 || p.power && Math.floor(time / 150) % 2)
       const offset = Math.round(Math.sin(time / 230 + i * 3) * 2)
-      draw(c, (x, y) => g.drawImage(clouds[scared ? 4 : i], x - 21, y - 18 + offset, 42, 38))
+      draw(c, (x, y) => {
+        if (c.rest) {
+          // Show a small silhouette before a caught cloud can hit again.
+          g.globalAlpha=.45
+          g.drawImage(clouds[personalities.indexOf(c.kind)],x-14,y-12,28,26)
+          g.globalAlpha=1
+          sparkle(g,x+10,y-8,3+Math.round(Math.sin(time/75)*2),'white')
+          return
+        }
+        if (c.warp) g.globalAlpha = Math.floor(time/120)%2 ? .55 : .18
+        g.drawImage(clouds[scared ? 4 : personalities.indexOf(c.kind)], x - 21, y - 18 + offset, 42, 38)
+        g.globalAlpha=1
+        if (c.warp) caption(g,x,y-18,'!','#75efff')
+        else if (game.freeze) g.drawImage(prizes.Snowflake,x-14,y-15,28,28)
+        else if (game.slow) g.drawImage(prizes.Watch,x+8,y,16,16)
+      })
     })
     const duo = game.mode !== 'classic'
     game.players.forEach((p, i) => {
@@ -176,7 +223,7 @@ export class Board {
           g.arc(0, 0, p.magnet * 240, 0, Math.PI * 2)
           g.stroke()
         }
-        if (p.grace && Math.floor(time / 90) % 2) g.globalAlpha = .55
+        if (p.grace && Math.floor(time / 90) % 2 || game.hidden(p)) g.globalAlpha = .55
         g.save()
         g.scale(this.facing[i], 1)
         if (game.phase === 'hurt' || p.spin || p.rest) g.rotate((p.spin || p.rest || game.timer) * Math.PI * 2)
@@ -186,21 +233,37 @@ export class Board {
           sparkle(g, -23, -15, 4 + bob, '#ffec8f')
           sparkle(g, 24, 13, 4 - bob, '#fff')
         }
-        if (p.bubble || p.shield) {
+        if (p.bubble || p.shield || p.captured) {
           g.lineWidth = 4
           for (let j = 0; j < 10; j++) {
-            g.strokeStyle = p.bubble ? '#a6f8ff' : rainbow[j % 5]
+            g.strokeStyle = p.captured ? '#ff779a' : p.bubble ? '#a6f8ff' : rainbow[j % 5]
             g.beginPath()
             g.arc(0, 0, 29, j * Math.PI / 5, (j + 1) * Math.PI / 5 + .02)
             g.stroke()
           }
-          if (p.bubble) {
+          if (p.bubble || p.captured) {
             g.fillStyle = '#89dfff66'
             g.beginPath()
             g.arc(0, 0, 29, 0, Math.PI * 2)
             g.fill()
             sparkle(g, -17, -18, 6, '#fff')
           }
+        }
+        if (p.shoe) g.drawImage(prizes.Horseshoe,9,6,20,20)
+        if (p.butterfly) g.drawImage(prizes.Butterfly,-28,-22+bob*2,18,16)
+        if (p.double) caption(g,-16,26,'2x')
+        if (game.easy && p.waiting>.25 && game.phase==='playing') {
+          for (const dir of directions) if (game.open(p.id,dir,p)) {
+            const [dx,dy] = moves[dir]
+            const r = 32+Math.round(3*Math.sin(time/160))
+            arrow(g,dx*r,dy*r,dir,ink,4)
+            arrow(g,dx*r,dy*r,dir,'#86ffce',3)
+          }
+        } else if (p.wish && p.wish!==p.dir && !p.captured && !p.rest) {
+          const [dx,dy] = moves[p.wish]
+          const ox=dx*28, oy=dy*29
+          arrow(g,ox,oy,p.wish,ink,4)
+          arrow(g,ox,oy,p.wish,duo ? team[i] : '#fff16e',3)
         }
         if (duo) {
           const offset = i ? 6 : -6
@@ -215,12 +278,33 @@ export class Board {
           }
         }
         g.restore()
+        if (p.captured) caption(g,x,y+34,`${Math.ceil(p.captured)}s`,'#ffced4')
       })
       if (p.power) {
         const x = duo ? (i ? 600 : 32) : w - 84
         rect(g, x, 9, 168, 10, ink)
-        rect(g, x + 2, 11, Math.ceil(164 * p.power / 7), 6, duo ? team[i] : '#ffe962')
+        const warning = p.power <= 1.8 && Math.floor(time/150)%2
+        rect(g, x + 2, 11, Math.ceil(164 * p.power / game.rules.power), 6, warning ? '#ff4966' : duo ? team[i] : '#ffe962')
       }
     })
+    if (game.blast) {
+      g.save()
+      g.lineWidth=6
+      g.globalAlpha=Math.min(.8,game.blast*2)
+      for (const p of game.players) draw(p,(x,y)=>{
+        rainbow.forEach((color,i)=>{
+          g.beginPath()
+          g.strokeStyle=color
+          g.arc(x,y,(.8-game.blast)*900+i*6,0,Math.PI*2)
+          g.stroke()
+        })
+      })
+      g.restore()
+    }
+    for (const e of game.popups) {
+      g.globalAlpha=Math.min(1,e.life*4)
+      caption(g,e.x*32+16,e.y*32-10-(.9-e.life)*34,e.text)
+    }
+    g.globalAlpha=1
   }
 }

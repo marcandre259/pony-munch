@@ -27,10 +27,11 @@ for (const mode of ['classic', 'rivals', 'friends']) test(`${mode}: all treats a
     assert.ok([...g.food.keys()].every(id => reachable.has(id)))
     assert.ok(g.clouds.every(c => reachable.has(c.home)))
     assert.ok(g.players.every(p => reachable.has(p.home)))
-    assert.equal(reachable.size, g.map.join('').split('.').length - 1)
+    const gates = [...g.terrain.values()].filter(t => t === 'gate').length
+    assert.equal(reachable.size, g.map.join('').split('.').length - 1 + gates)
     assert.equal([...g.food.values()].filter(i => i === 'apple' || i === 'berry').length, 8)
     if (mode !== 'classic') {
-      assert.ok(g.clouds.length <= 3)
+        assert.ok(g.clouds.length <= (mode==='friends'?4:3))
       assert.equal(g.map[8], '.'.repeat(width))
       assert.ok(g.map.every(line => line === [...line].reverse().join('')))
       for (const [id, item] of g.food) {
@@ -100,7 +101,7 @@ test('Candy Carnival and Crystal Peaks have extra escape tunnels in both directi
   }
 })
 
-test('Classic fruit rescues a pony on its last heart only in the four later mazes', () => {
+test('Classic fruit rescues a pony only on its last heart on every maze', () => {
   for (const index of levels.keys()) for (const lives of [1,2]) {
     const g = new Game()
     g.selectLevel(index)
@@ -109,7 +110,7 @@ test('Classic fruit rescues a pony on its last heart only in the four later maze
     g.steer('right')
     frames(g,11)
     assert.equal(g.score, 50)
-    assert.equal(g.lives, index >= 3 ? 2 : lives)
+    assert.equal(g.lives, 2)
   }
 })
 
@@ -165,6 +166,8 @@ test('power stars let the pony catch a cloud and expire after seven seconds', ()
   assert.ok(g.clouds[0].rest > 0)
   assert.equal(g.lives, 3)
   g.clouds = []
+  // Auto-cornering can take the pony to another star during this check.
+  for (const [id,item] of g.food) if (item === 'star') g.food.delete(id)
   frames(g, 420)
   assert.equal(g.power, 0)
 })
@@ -176,6 +179,12 @@ test('a hit costs one life; respawn preserves progress and game over allows repl
   for (let i = 2; i >= 0; i--) {
     g.steer('right')
     g.clouds[0].id = g.pony.id
+    if (i < 2) {
+      assert.equal(g.pony.grace,2)
+      frames(g,1)
+      assert.equal(g.lives,i+1)
+      g.pony.grace=0
+    }
     frames(g, 1)
     assert.equal(g.lives, i)
     assert.equal(g.phase, i ? 'hurt' : 'lost')
@@ -286,7 +295,7 @@ test('a banana catches only the other pony, and 10 dots give the next item', () 
   frames(g, 44)
   assert.equal(a.spin, 0)
   assert.ok(b.spin > 0)
-  assert.equal(g.peels.length, 0)
+  assert.equal(g.traps.length, 0)
   frames(g, 66)
   assert.equal(a.item, 'Magnet')
   frames(g, 11)
@@ -380,7 +389,8 @@ test('friends share damage protection, fruit healing, score and star power', () 
   frames(g, 11)
   assert.equal(a.power, 7)
   assert.equal(b.power, 7)
-  assert.ok(!g.food.has(tile(1, 3)))
+  assert.ok(!g.food.has(tile(1, 2)))
+  assert.ok(g.food.has(tile(1, 3)))
   assert.ok(g.food.has(tile(23, 1)))
   assert.equal(g.seconds, 60)
 })

@@ -1,30 +1,60 @@
 # Pony Munch!
 
-In **Classic**, click Blossom or Skye to choose your pony. Collect every treat in each of the seven mazes. Use the side tunnels to escape storm clouds. A gold star turns your pony into a unicorn for seven seconds. Catch clouds while the power lasts.
+In **1P Classic**, click Blossom or Skye to choose your pony. Collect all the treats in seven mazes. Escape storm clouds through the side tunnels. Grab a gold star to turn into a unicorn and chase the clouds.
 
 | Action | Control |
 | --- | --- |
 | Start moving or turn | Arrow keys, WASD, swipe, or tap an arrow |
 | Pause or resume | Space or P |
+| Open the arcade guide | H or the ? button |
 | Restart | R |
 | Toggle sound | M |
 
-You can queue a turn before a junction. Reverse at any time. In Classic and Best Friends, each cleared maze restores one life, up to three.
+Ponies follow bends automatically. Choose a direction early to queue a turn. A small arrow shows the queued direction. If you just missed a turn, you have a short window to correct it. Reverse at any time. The last ten treats sparkle.
+
+### Solo difficulty
+
+Choose before moving. New players start on **Cozy**. The browser remembers your selection and keeps a separate best score for each scored difficulty.
+
+| Difficulty | Hearts | Starting clouds | Unicorn power | Fruit |
+| --- | ---: | ---: | ---: | --- |
+| Cozy | 5 | 2 | 10 seconds | Restores a heart |
+| Classic | 3 | 3 | 7 seconds | Restores a heart when only one remains |
+| Expert | 3 | 4 | 5 seconds | Points only |
+| Practice | Unlimited | 2 | 10 seconds | Points only; no records |
+
+Cozy and Practice move more slowly. If you stop at a junction, green arrows show your exits. Clearing a maze restores two hearts on Cozy and one on Classic or Expert, up to your starting total.
 
 ### Choose a maze
 
 Before moving in a new Classic or Best Friends game, click or tap the maze name above the board to choose where to start. Play continues in order from there. Restart to choose again.
 
-After Strawberry Fields, Cloud Castle and Moonlit Woods, four more mazes await:
-
 | Maze | Route tip |
 | --- | --- |
-| 4. Candy Carnival | Switch between loops using three pairs of side tunnels. |
-| 5. Coral Lagoon | Queue turns early to weave through the reef. |
-| 6. Crystal Peaks | Use the upper tunnel to escape the long vertical lanes. |
-| 7. Rainbow Palace | Cross between rings before clouds block the next opening. |
+| 1. Strawberry Fields | Practice turns and escapes through the middle tunnel. |
+| 2. Cloud Castle | Clouds teleport between blue rings. Leave the flashing exit before they appear. |
+| 3. Moonlit Woods | Bushes hide you from clouds and protect you briefly on the way out. |
+| 4. Candy Carnival | Follow the candy arrows for a speed boost. |
+| 5. Coral Lagoon | Currents reverse every six seconds. Swim with them to move faster. |
+| 6. Crystal Peaks | Build speed on ice. Turn or reverse to slow down. |
+| 7. Rainbow Palace | Shortcuts open and close every six seconds. You can always leave a gate. |
 
-In Classic levels 4–7, fruit restores a heart when you have only one left. Look for a small heart on the fruit.
+### Storm clouds and magic treats
+
+Red Grumpy chases the nearest pony. Purple Sneaky aims ahead of you. Blue Sleepy wanders until you get close. Yellow Greedy guards the treats. Clouds sometimes retreat toward home, but they can still hurt you.
+
+Catch clouds during one stretch of unicorn power for 200, 400, 600, then 800 points per catch. A flashing bar and a falling chime warn you when the power is about to end.
+
+Magic treats appear for 11 seconds. Run over one to activate it. They are optional. In Best Friends, both ponies share the effect.
+
+| Treat | Effect |
+| --- | --- |
+| Rainbow carrot | Dash through clouds for 4 seconds. |
+| Horseshoe | Block one cloud hit. |
+| Snowflake | Freeze all clouds for 3.5 seconds. |
+| Golden apple | Double points for 8 seconds. |
+| Butterfly | Pull in nearby dots for 6 seconds. |
+| Pocket watch | Slow all clouds for 7 seconds. |
 
 ## Two players on one device
 
@@ -39,18 +69,23 @@ On touchscreens, start a swipe on the left half of the maze for Blossom or the r
 
 **Rivals:** Each match draws three different mazes at random from all seven. The highest total score across three rounds wins. Each round ends after 60 seconds or when the last treat is gone. Cloud hits cost up to 50 points. Only the pony that picks up a star can catch clouds. Simultaneous pickups split the points.
 
-Carry one trick at a time. After using it, collect fruit or 10 treats to get the next one. Fruit returns with 30 and 10 seconds left.
+Carry one trick at a time. After using it, collect fruit or 10 treats to get the next one. Halfway through, alternating dots return. Fruit returns with 30 and 10 seconds left. During the **final 15 seconds**, fruit is worth 100 points and tricks refill after five treats. The stripe under a trap shows who placed it.
 
 | Trick | Effect |
 | --- | --- |
 | Bubble | Trap your rival for 2 seconds. |
 | Magnet | Collect nearby dots and fruit. |
 | Banana | Drop a peel that makes your rival spin. |
-| Mischief | Reverse your rival's controls for 4 seconds. |
+| Swap | Trade places. Both ponies get a brief shield. |
 | Shield | Block sabotage for 6 seconds. |
+| Mischief | Reverse your rival's controls for 4 seconds. |
+| Fence | Block your tile for your rival for 4 seconds. |
 | Whistle | Send clouds after your rival for 5 seconds. |
+| Fake fruit | Drop a fake apple that costs your rival up to 80 points. |
 
-**Best Friends:** Clear all seven mazes together. Share points and three hearts. Fruit restores a heart. Both ponies get brief protection after a hit. Stars and the final 10 treats trigger seven seconds of shared unicorn power. Unicorns pull in nearby dots.
+**Best Friends:** Clear all seven mazes together. Share points and three hearts. If a cloud traps a friend, touch them or collect a star within six seconds. If time runs out or both ponies get trapped, lose one heart. A rescue or lost heart briefly protects both ponies.
+
+Fruit and maze clears restore a heart. Eat the same kind of fruit within six seconds of your partner for 150 bonus points. Stars and the final ten treats trigger seven seconds of shared unicorn power. Unicorns pull in adjacent dots. Get another star while powered to clear clouds with a rainbow blast.
 
 ## Dungeons: Starfall Keep
 
@@ -143,5 +178,7 @@ The current tab saves unfinished runs after each action when session storage is 
 Use Node.js 24 or newer. Run `npm ci`, then `npm run dev`. Open the URL Vite prints.
 
 `npm test` runs the gameplay tests. `npm run build` checks the TypeScript and builds the static site in `dist/`.
+
+`node scripts/arcade-playtest.mjs 10` simulates individual mazes with different reaction times and missed turns. Add `--campaign` for complete runs and three-round Rivals matches. The simulated players can see the whole maze and calculate distances. Human win rates may differ.
 
 `node scripts/playtest.mjs 5` plays five seeds for each solo class and two co-op pairs on both difficulties. The bot knows the route to each objective. Use the results to compare builds and catch stalls. Human players will take different routes.

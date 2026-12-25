@@ -18,7 +18,7 @@ body {
 canvas { display: block; image-rendering: pixelated }
 #sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1 }
 main {
-  width: min(77vw, 88svh, 1050px);
+  width: min(77vw, 84svh, 1050px);
   container-type: inline-size;
 }
 h1 { margin: 0 auto 2cqw; width: 84%; line-height: 0 }
@@ -101,6 +101,10 @@ header {
 }
 #lives { gap: .55cqw }
 #lives canvas { width: 3.2cqw }
+#lives.many { gap: .2cqw }
+#lives.many canvas { width: 2.25cqw }
+#lives.unlimited { font: 900 4cqw/.7 system-ui }
+#lives.unlimited::before { content: '∞' }
 #lives .empty { filter: grayscale(1); opacity: .25 }
 #seconds.urgent { color: #b31657 }
 #score-label.pink { color: #ad1a61 }
@@ -143,6 +147,66 @@ button canvas { width: 2.85cqw }
   box-shadow: 0 .32cqw #fff0ff, 0 -.3cqw #b188dd;
   touch-action: none;
 }
+.playbar, #difficulty, .guide-top {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+}
+.playbar {
+  justify-content: space-between;
+  min-height: 5cqw;
+  margin: -.2cqw .55cqw .95cqw;
+}
+#difficulty { flex: 1; gap: .7cqw }
+.playbar button {
+  height: 4.45cqw;
+  width: 4.6cqw;
+  font-size: 1.55cqw;
+  border-radius: 1.3cqw;
+  border-width: .3cqw;
+}
+#difficulty button { flex: 1; font-size: 1.35cqw }
+#difficulty button[aria-pressed="true"] {
+  background: #a1ffe0;
+  box-shadow: inset 0 -.48cqw #57cfba, inset 0 .32cqw #ebfff8, 0 .35cqw var(--ink);
+}
+#pace {
+  font-size: 1.3cqw;
+  color: #fff4c5;
+  background: #4e3274;
+  padding: 1.1cqw 1.45cqw;
+  border-radius: 1cqw;
+}
+#arcade-note {
+  text-align: center;
+  flex: 1;
+  font: bold 2.04cqw/1.15 "Trebuchet MS",system-ui,sans-serif;
+}
+#arcade-note.urgent { color: #921745 }
+#arcade-guide {
+  width: min(580px,95vw);
+  padding: 0 18px 20px;
+  color: var(--ink);
+  background: #fff6e6;
+  border: 4px solid var(--ink);
+  border-radius: 16px;
+  max-height: 86svh;
+  overscroll-behavior: contain;
+}
+#arcade-guide::backdrop { background: #261947ad }
+.guide-top {
+  position: sticky;
+  top: 0;
+  padding: 14px 0 8px;
+  justify-content: space-between;
+  background: #fff6e6;
+}
+.guide-top h2 { font-size: clamp(13px,3.5vw,19px); line-height: 1.5 }
+.guide-top button { width: 36px; height: 34px; font-size: 16px; border: 2px solid }
+#arcade-info { font: 500 15px/1.4 system-ui,sans-serif }
+#arcade-info h3 { margin: 16px 0 7px; color: #72409c; font-size: 16px }
+#arcade-info div { display: flex; gap: 10px; align-items: center; margin: 6px 0 }
+#arcade-info canvas { width: 36px; height: 36px; padding: 4px; background: #39215c; border-radius: 8px; flex: none }
 #board { aspect-ratio: 25/17 }
 #board canvas { width: 100% !important; height: 100% !important }
 #overlay {
@@ -235,7 +299,7 @@ kbd {
 #arrows canvas { width: 1.62cqw }
 .touch { display: none }
 @media (pointer: coarse), (max-width: 650px) {
-  main { width: min(77vw, 80svh) }
+  main { width: min(77vw, 76svh) }
   .keys { display: none }
   .touch { display: flex; gap: 2.5cqw }
   .touch button { width: 14cqw; height: 13cqw; border-width: .8cqw; border-radius: 2cqw; box-shadow: inset 0 -1cqw #f2c3b9, 0 .65cqw var(--ink) }
@@ -248,9 +312,10 @@ kbd {
   #hint { font-size: 1.9cqw }
 }
 @media (max-aspect-ratio: 11/10) {
-  main { width: min(96vw, 74svh, 1050px); transform: translateY(-3.5svh) }
+  main { width: min(96vw, 71svh, 1050px); transform: translateY(-2svh) }
 }
 @media (max-width: 650px) and (orientation: portrait) {
+  main { width: min(96vw,63svh); transform: none }
   h1 { width: 95%; margin-bottom: 6cqw }
   nav { margin-bottom: 4cqw }
   nav button { height: 8cqw; font-size: 1.76cqw; padding: 0 1.86cqw }
@@ -265,7 +330,44 @@ kbd {
   .stat strong { font-size: 2.52cqw; height: 2.8cqw }
   .buttons button { width: 7.5cqw; height: 7.5cqw }
   .buttons canvas { width: 4.2cqw }
+  .playbar { margin: 0 0 1.8cqw; min-height: 9cqw }
+  .playbar button { height: 8cqw; width: 8cqw; font-size: 2.5cqw }
+  #difficulty button { font-size: 2cqw }
+  #pace { font-size: 1.8cqw; padding: 1.8cqw 1.2cqw }
+  #arcade-note { font-size: 2.85cqw }
+  #lives.unlimited { font-size: 5.4cqw }
   .panel { width: 79cqw }
   .panel p, .panel button { font-size: 2.5cqw }
   .panel button { height: 9cqw }
+}
+
+/* In a short landscape window, use the space above the ponies for controls. */
+@media (max-height: 540px) and (min-aspect-ratio: 5/3) {
+  body:not(.delving) main {
+    width: 105svh;
+    position: relative;
+    --wing: min(42svh, 50vw - 56svh);
+    --inset: calc((50vw - 52.5svh + var(--wing)) / -2);
+  }
+  body:not(.delving) :is(h1,nav,footer) { position: absolute; width: var(--wing); margin: 0 }
+  body:not(.delving) h1 { left: var(--inset); top: 1svh }
+  body:not(.delving) nav { left: var(--inset); top: 9svh; flex-direction: column; gap: 1.7svh }
+  body:not(.delving) nav button { font-size: min(2.1svh, var(--wing) / 17); height: 8svh; padding: 0 }
+  body:not(.delving) footer { right: var(--inset); top: 3svh }
+  .buttons button, .playbar button { height: 6.4cqw; min-width: 6cqw }
+  #difficulty button { font-size: 1.75cqw }
+  #arcade-note { font-size: 2.35cqw }
+  .keys { display: none }
+  .touch { display: grid; grid-template-columns: repeat(3,1fr); gap: 1cqw; margin-top: 5svh }
+  .touch button { width: min(12svh, var(--wing) / 3 - 1svh); height: 11svh }
+  .touch canvas { width: 5svh }
+  .touch [data-key="ArrowUp"] { grid-area: 1/2 }
+  .touch [data-key="ArrowDown"] { grid-area: 3/2 }
+  .touch [data-key="ArrowLeft"] { grid-area: 2/1 }
+  .touch [data-key="ArrowRight"] { grid-area: 2/3 }
+  #duo { grid-template-columns: 1fr; width: 100%; font-size: 2.1svh; padding: 1.8svh; gap: 2svh }
+  .player { flex-wrap: wrap; gap: 1svh }
+  .player button { width: 100%; font-size: 2svh; height: 8svh }
+  .player button kbd { display: none }
+  #hint { font: bold 2.7svh/1.2 system-ui,sans-serif }
 }

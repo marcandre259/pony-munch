@@ -81,6 +81,17 @@
             <button id="pause" aria-label="Pause" title="Pause (Space)"></button>
           </div>
         </header>
+        <div class="playbar">
+          <div id="difficulty" role="group" aria-label="Solo difficulty">
+            <button data-difficulty="Cozy">Cozy</button>
+            <button data-difficulty="Classic">Classic</button>
+            <button data-difficulty="Expert">Expert</button>
+            <button data-difficulty="Practice">Practice</button>
+          </div>
+          <span id="pace"></span>
+          <span id="arcade-note"></span>
+          <button id="arcade-help" title="How to play (?)" aria-label="Arcade guide">?</button>
+        </div>
         <div class="screen">
           <div id="board" role="application" aria-label="Guide your pony with arrow keys or WASD. Collect all treats and dodge storm clouds. Stars let you catch clouds."></div>
           <div id="overlay" hidden>
@@ -92,6 +103,13 @@
             </div>
           </div>
         </div>
+        <dialog id="arcade-guide" aria-labelledby="arcade-title">
+          <div class="guide-top">
+            <h2 id="arcade-title"></h2>
+            <button aria-label="Close guide">×</button>
+          </div>
+          <div id="arcade-info"></div>
+        </dialog>
       </section>
       <footer>
         <div class="keys">

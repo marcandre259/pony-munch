@@ -138,8 +138,8 @@ export function sparkle(g: Pen, x: number, y: number, size: number, color: strin
 
 export function cloud(index: number, frightened: boolean) {
   const [light, base, shade] = frightened ? ['#fffaff', '#b9d4ff', '#8189ee'] : [
-    ['#ffdbef','#ff86bc','#d94991'], ['#fff7cd','#ffbe72','#f1855f'],
-    ['#cafaff','#64dcf5','#5b98ed'], ['#f5d7ff','#c6a0ff','#9767e4'],
+    ['#ffe4de','#ff7684','#db426b'], ['#f5d7ff','#c6a0ff','#9767e4'],
+    ['#cafaff','#64dcf5','#5b98ed'], ['#fff7cd','#ffcf54','#f1855f'],
   ][index]
   const g = surface(23, 21)
   g.drawImage(pixels([
@@ -166,11 +166,22 @@ export function cloud(index: number, frightened: boolean) {
     '.........o.............',
   ], { ...colors, l: light, b: base, s: shade, p: '#ff7499' }), 0, 0)
   for (const x of [7, 14]) {
-    rect(g, x, 7, 2, 3, ink)
-    if (!frightened) rect(g, x === 7 ? 6 : 15, 6, 2, 1, ink)
+    if (!frightened && index === 2) {
+      rect(g,x-1,8,4,1,ink)
+      rect(g,x,9,2,1,ink)
+    } else if (!frightened && index === 3) {
+      rect(g,x-1,7,4,3,ink)
+      rect(g,x,6,2,5,ink)
+      rect(g,x,7,1,1,'white')
+    } else {
+      rect(g,x,7,2,3,ink)
+      if (!frightened) rect(g, x === 7 ? 6 : 15, 6, 2, 1, ink)
+    }
   }
-  rect(g, 10, 10, 3, frightened ? 2 : 1, ink)
-  if (!frightened) for (const x of [9, 13]) rect(g, x, 11, 1, 1, ink)
+  rect(g,10,10,3,frightened || index===2 ? 2 : 1,ink)
+  if (!frightened && index===0) for (const x of [9,13]) rect(g,x,11,1,1,ink)
+  if (!frightened && index===1) rect(g,13,9,1,1,ink)
+  if (!frightened && index===3) rect(g,10,11,3,1,'#f03768')
   return g.canvas
 }
 

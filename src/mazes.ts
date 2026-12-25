@@ -187,11 +187,54 @@ export const courses = mazes.map(({ rows, ...details }) => {
   }
 })
 export const levels = courses.map(maze => maze.name)
+export const routeTips = [
+  'Grab a star to chase clouds. Escape through the side tunnels.',
+  'Clouds teleport between blue rings. Watch for a flashing exit.',
+  'Hide in leafy bushes to let clouds pass safely.',
+  'Follow candy arrows for a speed boost.',
+  'Ride the currents. Their direction changes every 6 seconds.',
+  'Build speed on ice. Turn or reverse to slow down.',
+  'Rainbow gates open for 6 seconds at a time. You can always exit.',
+]
+
+// Features use mirrored pairs of coordinates, including on the multiplayer layouts.
+export type Feature = 'portal' | 'bush' | 'belt' | 'current' | 'ice' | 'gate'
+export function features(index: number) {
+  const tiles = new Map<number, Feature>()
+  function pair(type: Feature, x: number, y: number) {
+    tiles.set(y * 25 + x, type)
+    tiles.set(y * 25 + 24 - x, type)
+  }
+  switch (index) {
+    case 1:
+      for (const y of [3, 13]) pair('portal', 3, y)
+      break
+    case 2:
+      for (const y of [1, 5, 12, 15]) pair('bush', y === 1 ? 8 : y === 15 ? 4 : 1, y)
+      break
+    case 3:
+      for (const y of [1, 6, 10, 15]) for (let x = 2; x <= 5; x++) pair('belt', x, y)
+      break
+    case 4:
+      for (let y = 10; y <= 14; y++) pair('current', 1, y)
+      for (let y = 3; y <= 6; y++) pair('current', 3, y)
+      break
+    case 5:
+      for (const y of [1, 15]) for (let x = 3; x <= 11; x++) pair('ice', x, y)
+      for (let y = 3; y <= 13; y++) if (y !== 8 && y !== 5) pair('ice', 1, y)
+      break
+    case 6:
+      for (const y of [4, 12]) pair('gate', 5, y)
+      for (const y of [7, 9]) pair('gate', 4, y)
+      break
+  }
+  return tiles
+}
 const campaign = courses.map((_, i) => i)
 
-export function lineup(rivals: boolean) {
+export function lineup(rivals: boolean, random = Math.random) {
   if (!rivals) return campaign
   const remaining = [...campaign]
   return Array.from({ length: 3 }, () =>
-    remaining.splice(Math.floor(Math.random() * remaining.length), 1)[0])
+    remaining.splice(Math.floor(random() * remaining.length), 1)[0])
 }
