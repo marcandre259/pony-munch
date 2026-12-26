@@ -2,7 +2,7 @@
 
 Play in a desktop browser with a keyboard and mouse. Two players can share one keyboard. The game follows your system’s reduced-motion setting.
 
-In **1P Classic**, click Blossom or Skye to choose your pony. Collect all the treats in seven mazes. Escape storm clouds through the side tunnels. Grab a gold star to turn into a unicorn and chase the clouds.
+In **1P Classic**, click Blossom or Skye to choose your pony. Collect all the treats in ten mazes. Escape storm clouds through the side tunnels. Grab a gold star to turn into a unicorn and chase the clouds.
 
 | Action | Control |
 | --- | --- |
@@ -25,11 +25,11 @@ Choose before moving. New players start on **Cozy**. The browser remembers your 
 | Expert | 3 | 4 | 5 seconds | Points only |
 | Practice | Unlimited | 2 | 10 seconds | Points only; no records |
 
-Cozy and Practice move more slowly. If you stop at a junction, green arrows show your exits. Clearing a maze restores two hearts on Cozy and one on Classic or Expert, up to your starting total.
+Cozy and Practice move more slowly. If you stop at a junction, green arrows show your exits. Clearing a maze restores two hearts on Cozy and one on Classic or Expert, up to your starting total. Levels 4 and 7 restore all hearts.
 
 ### Choose a maze
 
-Before moving in a new Classic or Best Friends game, click the maze name above the board to choose where to start. Play continues in order from there. Restart to choose again.
+Before moving in a new Classic or Best Friends game, click the maze name above the board. Pick a preview, use arrows and Enter, or press 1–9 or 0 for level 10. Esc closes the picker. Play continues in order from your selection. Restart to choose again. Clear all ten in one run to see all ten badges together.
 
 | Maze | Route tip |
 | --- | --- |
@@ -39,7 +39,12 @@ Before moving in a new Classic or Best Friends game, click the maze name above t
 | 4. Candy Carnival | Follow the candy arrows for a speed boost. |
 | 5. Coral Lagoon | Currents reverse every six seconds. Swim with them to move faster. |
 | 6. Crystal Peaks | Build speed on ice. Turn or reverse to slow down. |
-| 7. Rainbow Palace | Shortcuts open and close every six seconds. You can always leave a gate. |
+| 7. Rainbow Palace | Each gate stays open for six seconds. The two groups switch three seconds apart. |
+| 8. Dragon’s Forge | Steam alternates between the upper and lower vents every four seconds. Cross the dark grates. |
+| 9. Clockwork Kingdom | The four gears turn every five seconds. Follow the mint arrows through each hub. |
+| 10. Starlight Summit | Ride speed lanes, cross rainbow gates and enter violet rings to jump between the upper and lower lanes. A short shield protects you on arrival. |
+
+Timed shortcuts show a green bar while open, a yellow **!** just before closing and a red bar while blocked. You can finish crossing when a shortcut closes. Every treat stays reachable.
 
 ### Storm clouds and magic treats
 
@@ -69,7 +74,7 @@ Select **2P Rivals** or **2P Best Friends**. Both players must choose a directio
 
 On touchscreens, start a swipe on the left half of the maze for Blossom or the right half for Skye. Tap the matching trick button to use it.
 
-**Rivals:** Each match draws three different mazes at random from all seven. The highest total score across three rounds wins. Each round ends after 60 seconds or when the last treat is gone. Cloud hits cost up to 50 points. Only the pony that picks up a star can catch clouds. Simultaneous pickups split the points.
+**Rivals:** Choose three different random mazes or **Championship** for all ten in random order. The highest total score wins. A rematch keeps the match length and draws a fresh order. Each round ends after 60 seconds or when the last treat is gone. Cloud hits cost up to 50 points. Only the pony that picks up a star can catch clouds. Simultaneous pickups split the points.
 
 Carry one trick at a time. After using it, collect fruit or 10 treats to get the next one. Halfway through, alternating dots return. Fruit returns with 30 and 10 seconds left. During the **final 15 seconds**, fruit is worth 100 points and tricks refill after five treats. The stripe under a trap shows who placed it.
 
@@ -85,9 +90,9 @@ Carry one trick at a time. After using it, collect fruit or 10 treats to get the
 | Whistle | Send clouds after your rival for 5 seconds. |
 | Fake fruit | Drop a fake apple that costs your rival up to 80 points. |
 
-**Best Friends:** Clear all seven mazes together. Share points and three hearts. If a cloud traps a friend, touch them or collect a star within six seconds. If time runs out or both ponies get trapped, lose one heart. A rescue or lost heart briefly protects both ponies.
+**Best Friends:** Clear all ten mazes together. Share points and three hearts. If a cloud traps a friend, touch them or collect a star within six seconds. If time runs out or both ponies get trapped, lose one heart. A rescue or lost heart briefly protects both ponies.
 
-Fruit and maze clears restore a heart. Eat the same kind of fruit within six seconds of your partner for 150 bonus points. Stars and the final ten treats trigger seven seconds of shared unicorn power. Unicorns pull in adjacent dots. Get another star while powered to clear clouds with a rainbow blast.
+Fruit and maze clears restore a heart. Clearing levels 4 and 7 refills all hearts. Eat the same kind of fruit within six seconds of your partner for 150 bonus points. Stars and the final ten treats trigger seven seconds of shared unicorn power. Unicorns pull in adjacent dots. Get another star while powered to clear clouds with a rainbow blast.
 
 ## Dungeons: Starfall Keep
 
@@ -219,7 +224,7 @@ Use Node.js 24 or newer. Run `npm ci`, then `npm run dev`. Open the URL Vite pri
 
 `npm test` runs the gameplay tests. `npm run typecheck` checks TypeScript. `npm run build` checks TypeScript and builds the static site in `dist/`.
 
-`node scripts/arcade-playtest.mjs 10` simulates individual mazes with different reaction times and missed turns. Add `--campaign` for complete runs and three-round Rivals matches. The simulated players can see the whole maze and calculate distances. Human win rates may differ.
+`node scripts/arcade-playtest.mjs 10` simulates individual mazes with different reaction times and missed turns. Add `--campaign` for complete runs and three-round Rivals matches, or `--championship` for complete runs and ten-round matches. The simulated players can see the whole maze and calculate distances. Human win rates may differ.
 
 `node scripts/playtest.mjs 5` plays five seeds for each solo class and two co-op pairs on both difficulties. The bot knows the route to each objective. “Unhurt” means the party took no damage during the fight, even if it healed on the same turn. “Telegraphed” means the bot saw marked attack tiles. These percentages count engagements with a kill or damage. Human players will take different routes.
 

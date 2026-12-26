@@ -1,8 +1,9 @@
-import { pixels, rect, sparkle, surface, type Pen } from './art'
+import { pixels, rect, sparkle, star, surface, type Pen } from './art'
+import { courses, features } from './mazes'
 
 // Keep the decoration inside walls. In particular, no collectible colors
 // floating in the lanes, even around the two-player shortcuts.
-const ornaments = [
+export const ornaments = [
   [
     '.........dd........',
     '....dd..dlgd...dd..',
@@ -118,6 +119,57 @@ const ornaments = [
     '...aoooooooooooa...',
     '....aaaaaaaaaaa....',
   ],
+  [
+    '........a..........',
+    '........aa.........',
+    '.......aooa........',
+    '....a..aoyoa.......',
+    '...aoaaoyyya..a....',
+    '...aoooywwyoaaoa...',
+    '..aoyoywwwyyoooa...',
+    '..aoyyywwwwyyyoa...',
+    '..aoyyywwwwyyoya...',
+    '...aoyyyyyyyyoa....',
+    '.dddddddddddddddd..',
+    '..dbbbbbbbbbbbbd...',
+    '...ddddddbddddd....',
+    '......dbbbbd.......',
+    '....dddddddddd.....',
+  ],
+  [
+    '.......ddddd.......',
+    '....dd.dyyyd.dd....',
+    '...dyyddoooddyyd...',
+    '...dyoooyyyoooyd...',
+    '....doyywwwyyod....',
+    '.dddoywwwwwwwyoddd.',
+    '.dyoywwwwdwwwwyoyd.',
+    '.dyoywwwwdwwwwyoyd.',
+    '.dyoywwwwdddwwyoyd.',
+    '.dddoywwwwwwwyoddd.',
+    '....doyywwwyyod....',
+    '...dyoooyyyoooyd...',
+    '...dyyddoooddyyd...',
+    '....dd.dyyyd.dd....',
+    '.......ddddd.......',
+  ],
+  [
+    '.........d.........',
+    '........dwd........',
+    '........dwd........',
+    '...d...dcwcd...d...',
+    '....dddccwccddd....',
+    '....dcwwwywwwcd....',
+    '..ddccwyyyyywccdd..',
+    'ddwwwwyywwwyywwwwdd',
+    '..ddccwyyyyywccdd..',
+    '....dcwwwywwwcd....',
+    '....dddccwccddd....',
+    '...d...dcwcd...d...',
+    '........dwd........',
+    '........dwd........',
+    '.........d.........',
+  ],
 ].map((rows,i)=>pixels(rows,{
   d:i===2?'#263e75':'#3a2768',w:'#fffdf4',p:'#ff8ab1',a:'#983c82',y:'#ffe66b',o:'#e99143',
   l:i===2?'#8afae3':'#b7f878',g:i===2?'#2ab7b0':'#4bc689',c:'#9ff6ff',b:'#549ceb',
@@ -127,8 +179,46 @@ const lanes = [
   ['#211943','#432358','#ff87bd'], ['#2e1b53','#533372','#ffe39a'],
   ['#102446','#233561','#7fffc4'], ['#381839','#5e244b','#ffa682'],
   ['#091d47','#124268','#75fff3'], ['#161d49','#263979','#a3e7ff'],
-  ['#231447','#462364','#fbb7ff'],
+  ['#231447','#462364','#fbb7ff'], ['#281327','#602034','#ff9145'],
+  ['#10283a','#184759','#ffe494'], ['#10133f','#48277e','#8cfbff'],
 ]
+// Edge, highlight, top, face, shade, bottom and sparkle.
+export const walls = [
+  ['#52319e','#fff2fc','#edbcff','#b685f2','#9059d8','#6338af','#ffddff'],
+  ['#903c9c','#fff0ee','#ffbadd','#fd87c8','#db5cba','#a242a3','#ffb3d8'],
+  ['#3f58bb','#e5feff','#9feeff','#6ec9f8','#508ce6','#4656b6','#abf7f6'],
+  ['#ad3167','#fff6da','#ffb9b6','#ff7888','#e64b78','#b7336c','#ffd5bf'],
+  ['#265994','#e0fff0','#91fbe0','#45d9c2','#249fb6','#3071a9','#8dffe0'],
+  ['#4a53ac','#f4ffff','#c8f6ff','#9ad8ff','#7192f6','#635cd5','#edfffd'],
+  ['#a34870','#fffde7','#ffed9e','#ffbd59','#f08751','#bd5363','#fff5ad'],
+  ['#872b56','#fff6a0','#ffb557','#ed6941','#bc3757','#852948','#ffe97b'],
+  ['#79415a','#fff6ca','#ffe29a','#dfab66','#b47450','#834660','#fff1ae'],
+  ['#6433ab','#fdfaff','#a4f4ff','#7ea8ff','#9473e8','#703fd3','#f8faff'],
+]
+export function wallColors(stage:number,depth:number) {
+  if (stage===6) return walls[[1,6,4,2,0][Math.min(4,Math.round(depth/32))]]
+  return walls[stage]
+}
+
+export function preview(stage:number,duo:boolean) {
+  const g=surface(125,85)
+  const rows=duo?courses[stage].multiplayer:courses[stage].classic
+  const terrain=features(stage)
+  laneLight(g,stage)
+  rows.forEach((line,y)=>[...line].forEach((tile,x)=>{
+    const u=x*5,v=y*5
+    if (tile==='#' && !terrain.has(y*25+x)) {
+      const [,light,,face,shade]=wallColors(stage,Math.min(x,24-x,y,16-y)*16)
+      rect(g,u,v,5,5,shade)
+      rect(g,u,v,5,4,face)
+      if (rows[y-1]?.[x]!=='#') rect(g,u,v,5,1,light)
+    } else if ((x===1||x===23) && (y===1||y===15)) g.drawImage(star,u-1,v-1,7,7)
+    else if (terrain.has(y*25+x)) rect(g,u+1,v+1,3,3,lanes[stage][2])
+    else rect(g,u+2,v+2,1,1,'#ffefb8')
+  }))
+  g.drawImage(ornaments[stage],53,35)
+  return g.canvas
+}
 export function laneLight(g:Pen,stage:number) {
   const {width:w,height:h}=g.canvas
   const [deep,lit,tint]=lanes[stage]
@@ -210,6 +300,27 @@ export function halo(color:string) {
 }
 
 const petals=lanes.map(([, ,tint])=>halo(tint))
+export function flourish(g:Pen,stage:number,elapsed:number,won:boolean,full:boolean) {
+  const emblem=ornaments[stage]
+  if (!won) {
+    if (elapsed>1450) return
+    const progress=elapsed/1450
+    for (const side of [0,1]) {
+      const x=Math.round(side?800*progress:800*(1-progress)), y=side?528:16
+      g.drawImage(petals[stage],x-36,y-36,72,72)
+      for (let i=1;i<=7;i++) sparkle(g,x+(side?-1:1)*i*14,y+5*Math.sin(i+progress*20),8-i,'#fff9cb')
+      g.drawImage(emblem,x-19,y-15,38,30)
+    }
+    return
+  }
+  for (let i=0;i<(full?100:46);i++) {
+    const x=(i*439)%800+Math.sin(i+elapsed/450)*22
+    const y=(i*257+elapsed*(.08+i%6*.017))%650-73
+    const sprite=full?ornaments[i%ornaments.length]:emblem
+    if (i%4===0) g.drawImage(sprite,Math.round(x)-19,Math.round(y)-15,38,30)
+    else sparkle(g,x,y,Math.round(6+3*Math.sin(i+elapsed/140)),i%2?'#fffdec':lanes[stage][2])
+  }
+}
 export function glints(g:Pen,stage:number,points:number[],time:number) {
   for (let i=0;i<points.length;i+=2) {
     const phase=(time+i*879)%5300

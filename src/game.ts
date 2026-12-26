@@ -103,7 +103,25 @@ export class Game {
   get difficulty() { return this.mode === 'classic' ? this.solo : 'Classic' }
   get rules() { return presets[this.difficulty] }
   get easy() { return this.difficulty === 'Cozy' || this.difficulty === 'Practice' }
-  get gatesOpen() { return this.elapsed % 12 < 6 }
+  // Only entrances change. An actor already crossing a shortcut may finish.
+  shortcut(id: number) {
+    const kind = this.terrain.get(id)
+    const y = row(id), x = Math.min(col(id), width-1-col(id))
+    let duration = 6, offset = 0
+    if (kind === 'gate') offset = x===4 || y===13 ? 3 : 0
+    else if (kind === 'vent') {
+      duration = 4
+      offset = y>8 ? 4 : 0
+    } else if (kind === 'gear') {
+      duration = 5
+      offset = (x===5) === (y<8) ? 5 : 0
+    } else return
+    const t = (this.elapsed+offset) % (2*duration)
+    return { open: t<duration, remaining: duration-t%duration, duration }
+  }
+  warpExit(id: number) {
+    return this.terrain.get(id)==='warp' ? tile(col(id),height-1-row(id)) : id
+  }
   get retreat() { return this.elapsed % 18 >= (this.easy ? 13 : this.difficulty === 'Expert' ? 16 : 15) }
   get rush() { return this.mode === 'rivals' && this.seconds <= 15 }
   get cost() { return this.rush ? 5 : recharge }
@@ -116,6 +134,14 @@ export class Game {
   private beforePause: 'ready' | 'playing' = 'ready'
   sound: (name: Sound) => void = () => {}
   order: readonly number[] = []
+  get championship() { return this.mode==='rivals' && this.order.length===levels.length }
+  get canSetRounds() { return this.mode==='rivals' && !this.started && this.phase==='ready' }
+  selectChampionship(enabled: boolean) {
+    if (this.canSetRounds && this.championship!==enabled) this.restart('rivals',enabled)
+  }
+  private firstLevel = 0
+  get fullClear() { return this.phase==='won' && !this.firstLevel && this.order.length===levels.length }
+  get fullHeal() { return this.mode!=='rivals' && (this.level===3 || this.level===6) && this.difficulty!=='Practice' }
   get mapIndex() { return this.order[this.level] }
   get map() {
     const maze = courses[this.mapIndex]
@@ -137,7 +163,7 @@ export class Game {
   }
   selectLevel(index: number) {
     if (!this.canSelect || !Number.isInteger(index) || !levels[index]) return
-    this.level = index
+    this.firstLevel = this.level = index
     this.load()
   }
   get pony() { return this.players[0] }
@@ -200,11 +226,11 @@ export class Game {
     }
   }
 
-  restart(mode = this.mode) {
+  restart(mode = this.mode, championship = this.championship) {
     this.mode = mode
-    this.order = lineup(mode === 'rivals', this.random)
+    this.order = lineup(mode === 'rivals', this.random, championship)
     this.players = []
-    this.level = 0
+    this.firstLevel = this.level = 0
     this.started = false
     this.lives = this.rules.hearts
     this.load()
@@ -218,8 +244,8 @@ export class Game {
         break
       case 'paused': this.phase = this.beforePause; break
       case 'cleared':
+        this.lives = this.fullHeal ? this.rules.hearts : Math.min(this.rules.hearts, this.lives + (this.easy ? 2 : 1))
         this.level++
-        this.lives = Math.min(this.rules.hearts, this.lives + (this.easy ? 2 : 1))
         this.load()
         break
       case 'won': case 'lost': this.restart(); break
@@ -229,7 +255,7 @@ export class Game {
   open(id: number, dir: Direction, p?: Player) {
     const next = neighbour(id, dir)
     if (p && this.traps.some(t => t.kind === 'Fence' && t.owner !== p && t.id === next && !p.shield && !p.grace)) return false
-    return this.map[row(next)]?.[col(next)] === '.' || (this.gatesOpen && this.terrain.get(next) === 'gate')
+    return this.map[row(next)]?.[col(next)] === '.' || this.terrain.get(next)==='warp' || !!this.shortcut(next)?.open
   }
 
   steer(dir: Direction, index = 0) {
@@ -323,10 +349,11 @@ export class Game {
     if (a.kind === 'Sneaky') {
       let ahead = p.id
       let dir = p.dir
+      // On late mazes Sneaky can anticipate the pony's shortcut.
       for (let i = 0; i < 4; i++) {
         if (p.wish && this.open(ahead, p.wish)) dir = p.wish
         if (!this.open(ahead, dir)) break
-        ahead = neighbour(ahead, dir)
+        ahead = this.warpExit(neighbour(ahead, dir))
       }
       return ahead
     }
@@ -383,6 +410,12 @@ export class Game {
     if (a.fraction >= 1) {
       a.id = neighbour(a.id, a.dir)
       a.fraction -= 1
+      if ('wish' in a && this.terrain.get(a.id)==='warp') {
+        this.popup(a,'Warp!')
+        a.id=this.warpExit(a.id)
+        a.grace=Math.max(a.grace,.9)
+        this.sound('trick')
+      }
       if (!this.choose(a)) {
         a.fraction = 0
         return false
@@ -623,7 +656,8 @@ export class Game {
     return a.dir === dir ? 1.32 : a.dir === reverse[dir] ? .8 : 1
   }
   private get pressure() {
-    return Math.min(this.level,2) + Math.max(0,this.level-2) * .45
+    // The last three layouts add timing pressure. Keep some room to outrun a cloud.
+    return Math.min(this.level,2) + Math.max(0,Math.min(this.level,6)-2) * .45 + Math.max(0,this.level-6)*.18
   }
   private moveCloud(c: Cloud, dt: number) {
     if (this.freeze) return
@@ -637,7 +671,7 @@ export class Game {
     }
     const base = this.mode === 'classic' ? this.rules.speed : this.mode==='friends' ? 3.25 : 2.8
     const intro = this.mode==='classic' && this.difficulty==='Classic' && this.level===0
-    const pace = base + this.pressure * (this.easy ? .19 : .3) - (intro ? .25 : 0)
+    const pace = base + this.pressure * (this.easy ? .16 : this.mode==='classic' ? .255 : .3) - (intro ? .25 : 0)
     const speed = this.players.every(p => p.power) ? 2.25 : pace
     const old = c.id
     this.advance(c, dt * speed * (this.slow ? .5 : 1) * this.flowFactor(c))

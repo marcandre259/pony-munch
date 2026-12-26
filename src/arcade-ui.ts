@@ -2,6 +2,7 @@ import { cloud } from './art'
 import { prizes } from './arcade-art'
 import { bonusTips, bonuses, levels, personalities, presets, tricks, type Difficulty, type Game, type Player, type Trick } from './game'
 import { routeTips } from './mazes'
+import { preview } from './maze-scenery'
 
 export const tips: Record<Trick, string> = {
   Bubble: 'Trap your rival for 2 seconds.',
@@ -27,6 +28,40 @@ const behavior = [
 const portraits = personalities.map((_,i)=>cloud(i,false))
 const $ = (s: string) => document.querySelector<HTMLElement>(s)!
 export const arcadeGuide = document.querySelector<HTMLDialogElement>('#arcade-guide')!
+export const mazePicker = document.querySelector<HTMLDialogElement>('#maze-picker')!
+export function chooseMaze(g:Game,refresh:()=>void) {
+  const grid=$('#maze-grid')
+  grid.replaceChildren()
+  const cards=levels.map((name,i)=>{
+    const card=document.createElement('button')
+    card.setAttribute('aria-current',String(i===g.mapIndex))
+    const num=document.createElement('em'), title=document.createElement('b'), tip=document.createElement('span')
+    num.textContent=String(i+1).padStart(2,'0')
+    title.textContent=name
+    tip.textContent=routeTips[i]
+    card.append(preview(i,g.mode==='friends'),num,title,tip)
+    card.onclick=()=>{
+      g.selectLevel(i)
+      mazePicker.close()
+      $('#maze-select').blur()
+      refresh()
+    }
+    grid.append(card)
+    return card
+  })
+  $('#maze-picker .guide-top button').onclick=()=>mazePicker.close()
+  mazePicker.onkeydown=e=>{
+    const i=cards.findIndex(c=>c===document.activeElement)
+    const columns=getComputedStyle(grid).gridTemplateColumns.split(' ').length
+    const step:Record<string,number>={ArrowRight:1,ArrowLeft:-1,ArrowDown:columns,ArrowUp:-columns}
+    if (/^[0-9]$/.test(e.key)) cards[(Number(e.key)+9)%10].click()
+    else if (i>=0 && step[e.key]) cards[i+step[e.key]]?.focus()
+    else return
+    e.preventDefault()
+  }
+  mazePicker.showModal()
+  cards[g.mapIndex].focus()
+}
 const name = (game: Game,p: Player) => p===game.pony?'Blossom':'Skye'
 
 export function arcadeNote(g: Game) {
@@ -53,14 +88,17 @@ export function arcadeNote(g: Game) {
   if (g.mode==='classic' && g.lives===1 && g.fruitHeals) return 'One heart left! Eat fruit to heal.'
   const match = g.players.find(p=>p.match)
   if (match) return `${match===g.pony?'Skye':'Blossom'}: match the ${match.fruit} for +150 · ${Math.ceil(match.match)}s`
-  if (g.mapIndex===6) return `Rainbow gates ${g.gatesOpen?'open':'closed'} · ${Math.ceil(6-g.elapsed%6)}s`
+  if (g.mapIndex===4) return `Currents reverse in ${Math.ceil(6-g.elapsed%6)}s`
+  if (g.mapIndex===7) return `Steam shifts in ${Math.ceil(4-g.elapsed%4)}s · Use dark vents`
+  if (g.mapIndex===8) return `Gears turn in ${Math.ceil(5-g.elapsed%5)}s · Follow mint arrows`
+  if (g.mapIndex===6 || g.mapIndex===9) return `Gates change in ${Math.ceil(3-g.elapsed%3)}s · Yellow means closing`
   if (g.retreat) return 'Clouds are heading home. Still dangerous!'
   return routeTips[g.mapIndex]
 }
 
 export function showArcadeGuide(g: Game) {
   const solo = g.mode==='classic', rivals = g.mode==='rivals'
-  $('.guide-top button').onclick = ()=>arcadeGuide.close()
+  $('#arcade-guide .guide-top button').onclick = ()=>arcadeGuide.close()
   $('#arcade-title').textContent = solo ? `Classic · ${g.difficulty}` : rivals ? '2P Rivals' : '2P Best Friends'
   const body = $('#arcade-info')
   body.replaceChildren()
@@ -80,12 +118,19 @@ export function showArcadeGuide(g: Game) {
   line('Choose a direction early. A small arrow shows your next turn. Ponies follow bends automatically. Reverse at any time. Press H for this guide or Space to pause.')
   title(levels[g.mapIndex])
   line(routeTips[g.mapIndex])
+  if (g.mapIndex>=6) line('Green timer: open. Yellow !: closing soon. Red timer: blocked until it runs out. You can finish crossing safely.')
+  if (g.mapIndex===9) line('Enter a violet ring to jump to the matching ring above or below. You get a short shield on arrival.')
+  if (!rivals) {
+    line('Click the maze name before starting. Choose with arrows and Enter, or press 1–9 or 0 for level 10.')
+    line('Clear Candy Carnival and Rainbow Palace to refill all hearts. Start at level 1 to earn all ten maze badges in one run.')
+  }
   if (solo) {
     title('Solo difficulty')
     for (const d of Object.keys(presets) as Difficulty[]) line(`${d} · ${descriptions[d]}`)
     line('Clear a maze to recover a heart (two on Cozy). Press R or pause and restart to change difficulty.')
   } else if (rivals) {
-    title('Highest total after three rounds wins')
+    title(`Highest total after ${g.order.length} rounds wins`)
+    line('Choose 3 random mazes or Championship for all 10 in random order. Restart to change match length.')
     line('Each round lasts up to 60 seconds. Cloud hits cost 50 points. Dots refill halfway. Fruit returns at 30 and 10 seconds. In the last 15 seconds fruit scores double and tricks charge twice as fast.')
     line('Use Shift (Blossom), Enter (Skye) or tap your trick. Eat fruit or 10 treats to refill. Traps have a stripe in their owner’s color.')
     for (const t of tricks) line(`${t} · ${tips[t]}`)

@@ -7,7 +7,8 @@ import { Board } from './board'
 import { Quest, type QuestSound } from './quest'
 import { copyIcon } from './relics'
 import { Game, levels, presets, type Difficulty, type Direction, type Mode, type Player } from './game'
-import { arcadeGuide, arcadeNote, showArcadeGuide, tips } from './arcade-ui'
+import { arcadeGuide, arcadeNote, chooseMaze, mazePicker, showArcadeGuide, tips } from './arcade-ui'
+import { ornaments } from './maze-scenery'
 import { routeTips } from './mazes'
 
 const $ = (s: string) => document.querySelector<HTMLElement>(s)!
@@ -25,13 +26,14 @@ logo(canvas('#title').getContext('2d')!)
 document.querySelector<HTMLLinkElement>('link[rel="icon"]')!.href = heart.toDataURL()
 const portraits = [pony(), pony(true)]
 $('#flag').append(flag)
-const mazeSelect = document.querySelector<HTMLSelectElement>('#maze-select')!
-levels.forEach((name, i) => mazeSelect.add(new Option(`${i + 1}. ${name}`, String(i))))
-mazeSelect.onchange = () => {
-  game.selectLevel(mazeSelect.selectedIndex)
-  mazeSelect.blur()
+const mazeSelect = document.querySelector<HTMLButtonElement>('#maze-select')!
+mazeSelect.onclick = () => chooseMaze(game,hud)
+const roundButtons=document.querySelectorAll<HTMLButtonElement>('[data-rounds]')
+roundButtons.forEach(b=>b.onclick=()=>{
+  game.selectChampionship(b.dataset.rounds==='10')
+  b.blur()
   hud()
-}
+})
 for (let i = 0; i < 5; i++) {
   const g = surface(heart.width, heart.height)
   g.drawImage(heart, 0, 0)
@@ -171,7 +173,7 @@ function hud() {
   const practice = game.difficulty==='Practice'
   const message = mode === 'classic' ? '' : hint()
   const seconds = Math.ceil(game.seconds)
-  const current = [score, phase, lives, level, mapIndex, muted, mode, seconds, message, compact.matches, note, game.food.size,game.difficulty,
+  const current = [score, phase, lives, level, mapIndex, order.length, muted, mode, seconds, message, compact.matches, note, game.food.size,game.difficulty,
     ...players.map(p => `${p.score}:${p.item}:${p.charge}`)].join(':')
   if (current === oldState) return
   oldState = current
@@ -187,7 +189,9 @@ function hud() {
     store(key, String(score))
   }
   $('#difficulty').hidden=!select
-  $('#pace').hidden=select
+  $('#rounds').hidden=!game.canSetRounds
+  for (const b of roundButtons) b.setAttribute('aria-pressed',String(Number(b.dataset.rounds)===order.length))
+  $('#pace').hidden=select || game.canSetRounds
   $('#arcade-note').hidden=select
   $('#pace').textContent=practice ? 'Practice' : mode==='classic' ? `${game.difficulty} · ${game.food.size} left` : `${game.food.size} left`
   $('#arcade-note').textContent=note
@@ -212,7 +216,6 @@ function hud() {
   $('#maze-name').title=routeTips[mapIndex]
   mazeSelect.title='Choose starting maze · '+routeTips[mapIndex]
   $('#maze-name').textContent = levels[mapIndex]
-  mazeSelect.selectedIndex = mapIndex
   mazeSelect.disabled = !game.canSelect
   mazeSelect.hidden = mazeSelect.disabled
   $('#lives').setAttribute('aria-label', practice?'Unlimited lives':String(lives))
@@ -237,14 +240,14 @@ function hud() {
   const panels: Partial<Record<typeof phase, string[]>> = {
     paused: [game.difficulty, routeTips[mapIndex] + (game.difficulty==='Classic' ? ` ${fruitTip}` : ''), 'Resume'],
     lost: ['Game over', `Score: ${text(score)}`, 'Play again'],
-    cleared: ['Level clear!', `Up next: ${next}. ${routeTips[order[level+1]]}`, 'Next level'],
+    cleared: [game.fullHeal?'Full hearts!':'Level clear!', `Up next: ${next}. ${routeTips[order[level+1]]}`, 'Next level'],
     won: ['You win!', `Final maze cleared! Score: ${text(score)}`, 'Play again'],
   }
   if (rivals) {
     const [a, b] = players.map(p => p.score)
     const result = a === b ? 'A tie!' : `${names[a > b ? 0 : 1]} wins!`
     const scores = `Blossom: ${a} · Skye: ${b}`
-    panels.paused = ['Rivals', `Most points across 3 rounds wins. Use Shift or Enter for tricks. Recharge with fruit or ${game.cost} treats.`, 'Resume']
+    panels.paused = ['Rivals', `Most points across ${order.length} rounds wins. Use Shift or Enter for tricks. Recharge with fruit or ${game.cost} treats.`, 'Resume']
     panels.cleared = [`Round ${level + 1} over!`, `${scores} · Next: ${next}`, 'Next round']
     panels.won = [result, scores, 'Rematch']
   } else if (mode === 'friends') {
@@ -253,6 +256,20 @@ function hud() {
   const panel = panels[phase]
   $('#overlay').hidden = !panel
   if (panel) {
+    const award=$('#award')
+    award.hidden=phase!=='won' && phase!=='cleared'
+    if (!award.hidden) {
+      award.classList.toggle('full',game.fullClear)
+      award.replaceChildren(...(game.fullClear?ornaments:[ornaments[mapIndex]]).map((art,i)=>{
+        const icon=copyIcon(art)
+        icon.style.animationDelay=`${i*75}ms`
+        return icon
+      }))
+      if (game.fullClear) {
+        if (rivals) panel[1]=`Championship · ${panel[1]}`
+        else panel[1]=`All ${levels.length} mazes cleared! Score: ${text(score)}`
+      }
+    }
     $('#overlay h2').textContent = panel[0]
     $('.panel p').textContent = panel[1]
     $('#action').textContent = panel[2]
@@ -312,7 +329,7 @@ function input(key: string) {
   hud()
 }
 window.addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.target === mazeSelect) return
+  if (e.ctrlKey || e.metaKey || e.altKey || mazePicker.open || (e.target instanceof Element && e.target.closest('#maze-picker'))) return
   const key = e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toLowerCase() : e.key
   if (arcadeGuide.open) return
   if (delving) {
@@ -332,7 +349,7 @@ window.addEventListener('keydown', e => {
     return
   }
   if (!keys[key] && !['r','p','m','Escape','Enter','Space','Shift'].includes(key)) return
-  if (e.target instanceof HTMLButtonElement && key === 'Enter' && !(game.mode !== 'classic' && game.phase === 'playing')) return
+  if (e.target instanceof HTMLButtonElement && (key === 'Enter' || key==='Space' && (e.target===mazeSelect || e.target.hasAttribute('data-rounds'))) && !(game.mode !== 'classic' && game.phase === 'playing')) return
   e.preventDefault()
   if (!e.repeat) input(key)
 })
@@ -406,7 +423,7 @@ class Arcade extends Phaser.Scene {
     }
     // Freeze in place, including the respawn timer. Leave the user's pause
     // state untouched even if the guide is closed and reopened in one frame.
-    if (arcadeGuide.open) return
+    if (arcadeGuide.open || mazePicker.open) return
     const dt = Math.min(0.1, delta / 1000)
     const steps = Math.ceil(dt * 60)
     for (let i = 0; i < steps; i++) game.tick(dt / steps)

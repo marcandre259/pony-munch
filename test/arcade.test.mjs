@@ -62,6 +62,18 @@ test('Cozy heals with fruit and two hearts on clear, Practice never runs out',()
   }
 })
 
+test('Candy Carnival and Rainbow Palace refill hearts before the next maze',()=>{
+  for (const level of [3,6]) for (const [mode,difficulty] of [['friends','Classic'],['classic','Expert'],['classic','Cozy']]) {
+    const g=start(level,mode,difficulty)
+    g.lives=1
+    g.food=new Map([[neighbour(g.pony.id,'right'),'dot']])
+    frames(g,14)
+    assert.equal(g.phase,'cleared')
+    g.action()
+    assert.equal(g.lives,g.rules.hearts)
+  }
+})
+
 test('solo follows bends, accepts a late turn, and buffers turns outside the grace window',()=>{
   const g=start(), p=g.pony
   g.clouds=[]
@@ -104,17 +116,77 @@ test('all mirrored features have valid lanes and closed gates never cut off trea
     if (i) assert.ok(g.terrain.size)
     for (const [id,kind] of g.terrain) {
       assert.equal(g.terrain.get(tile(24-col(id),row(id))),kind)
-      assert.equal(g.map[row(id)][col(id)],kind==='gate'?'#':'.')
-      if (kind==='gate') {
+      const bridge=g.shortcut(id) || kind==='warp'
+      assert.equal(g.map[row(id)][col(id)],bridge?'#':'.')
+      if (bridge) {
         assert.ok(Object.keys(moves).filter(d=>g.open(id,d)).length>=2)
         assert.ok(!g.food.has(id))
       }
     }
-    g.elapsed=7
-    const visited=new Set([g.pony.id])
-    for (const id of visited) for (const dir of Object.keys(moves)) if (g.open(id,dir)) visited.add(neighbour(id,dir))
-    assert.ok([...g.food.keys()].every(id=>visited.has(id)))
+    for (g.elapsed=0;g.elapsed<12;g.elapsed++) {
+      const visited=new Set([g.pony.id])
+      for (const id of visited) {
+        const exits=Object.keys(moves).filter(dir=>g.open(id,dir))
+        assert.ok(exits.length>=2,`${levels[i]}: ${col(id)},${row(id)} at ${g.elapsed}s`)
+        for (const dir of exits) visited.add(g.warpExit(neighbour(id,dir)))
+      }
+      assert.ok([...g.food.keys()].every(id=>visited.has(id)),`${levels[i]} at ${g.elapsed}s`)
+    }
   }
+})
+
+test('steam, palace gates and clockwork junctions switch in mirrored pairs and pause safely',()=>{
+  for (const [level,x,y,otherX,otherY,period] of [[6,5,4,4,7,6],[7,4,5,4,12,4],[8,4,4,5,3,5]]) {
+    const g=start(level)
+    g.clouds=[]
+    const id=tile(x,y)
+    g.elapsed=period-.01
+    assert.ok(g.shortcut(id).open)
+    assert.ok(g.shortcut(id).remaining<.02)
+    assert.ok(!g.shortcut(tile(otherX,otherY)).open)
+    g.action()
+    frames(g,60)
+    assert.ok(g.shortcut(id).open)
+    g.action()
+    frames(g,1)
+    assert.ok(!g.shortcut(id).open)
+    if (level===6) g.elapsed+=3
+    assert.ok(g.shortcut(tile(otherX,otherY)).open)
+    assert.ok(Object.keys(moves).filter(dir=>g.open(id,dir)).length>=2)
+  }
+})
+
+test('summit rings carry ponies across the maze once and shield the exit',()=>{
+  const g=start(9,'friends')
+  for (const [i,p] of g.players.entries()) place(p,i?21:3,3,i?'left':'right',.99)
+  place(g.clouds[0],4,13)
+  frames(g,1)
+  for (const [i,p] of g.players.entries()) {
+    assert.equal(p.id,tile(i?20:4,13))
+    assert.ok(p.grace && !p.captured)
+  }
+  frames(g,11)
+  assert.equal(g.pony.id,tile(5,13))
+})
+
+test('Rivals championship plays every maze once, locks after start and rematches',()=>{
+  const g=new Game('rivals','Classic',()=>.52)
+  g.selectChampionship(true)
+  assert.equal(new Set(g.order).size,10)
+  for (let i=0;i<10;i++) {
+    assert.equal(g.level,i)
+    g.steer('right')
+    g.steer('left',1)
+    g.selectChampionship(false)
+    assert.ok(g.championship)
+    g.seconds=.01
+    frames(g,1)
+    assert.equal(g.fullClear,i===9)
+    g.action()
+  }
+  assert.ok(g.championship)
+  g.selectChampionship(false)
+  assert.equal(g.order.length,3)
 })
 
 test('closing a rainbow gate permits exit and blocks new entry until it reopens',()=>{

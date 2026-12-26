@@ -14,9 +14,10 @@ function rng(seed) {
 const dirs = Object.keys(moves)
 const graphs = new Map()
 function graph(g) {
-  const key = `${g.mapIndex}/${g.mode==='classic'}/${g.mapIndex===6 && g.gatesOpen}`
+  const states = [...g.terrain.keys()].filter(id=>g.shortcut(id)?.open)
+  const key = `${g.mapIndex}/${g.mode==='classic'}/${states}`
   if (graphs.has(key)) return graphs.get(key)
-  const edges = Array.from({length:width*height},(_,id)=>dirs.filter(d=>g.open(id,d)).map(d=>[d,neighbour(id,d)]))
+  const edges = Array.from({length:width*height},(_,id)=>dirs.filter(d=>g.open(id,d)).map(d=>[d,g.warpExit(neighbour(id,d))]))
   const distances = edges.map((_,start)=>{
     const result = new Uint16Array(edges.length).fill(999)
     result[start] = 0
@@ -35,7 +36,7 @@ function graph(g) {
 
 function decide(g,p,style,random) {
   const {edges,distances} = graph(g)
-  const at = p.fraction ? neighbour(p.id,p.dir) : p.id
+  const at = p.fraction ? g.warpExit(neighbour(p.id,p.dir)) : p.id
   const partner = g.players.find(q=>q!==p)
   const rescue = partner?.captured && g.mode==='friends'
   const danger = g.clouds.filter(c=>!c.rest && !c.warp && distances[at][c.id]<=style.danger)
@@ -72,6 +73,7 @@ function decide(g,p,style,random) {
 
 export function play(mode,difficulty,index,skill,seed,other=skill,campaign=false) {
   const g = new Game(mode,difficulty,rng(seed*99881+21))
+  if (mode==='rivals' && campaign==='championship') g.selectChampionship(true)
   if (mode!=='rivals') g.selectLevel(index)
   const bots = g.players.map((_,i)=>({
     style:styles[i?other:skill], random:rng(seed*719+(i?23:1)), next:0, use:20,
@@ -123,12 +125,12 @@ export function play(mode,difficulty,index,skill,seed,other=skill,campaign=false
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const n = Number(process.argv[2]??5)
   const cases = [
-    ['classic','Cozy','beginner'],['classic','Classic','beginner'],['classic','Classic','intermediate'],
+    ['classic','Cozy','beginner'],['classic','Practice','beginner'],['classic','Classic','beginner'],['classic','Classic','intermediate'],
     ['classic','Classic','experienced'],['classic','Expert','experienced'],['friends','Classic','beginner'],
     ['friends','Classic','intermediate'],['rivals','Classic','intermediate'],
   ]
   for (const [mode,difficulty,skill] of cases) {
-    const campaign = process.argv.includes('--campaign')
+    const campaign = process.argv.includes('--championship') ? 'championship' : process.argv.includes('--campaign')
     const results = (campaign ? [0] : levels).flatMap((_,i)=>Array.from({length:n},(_,s)=>play(mode,difficulty,i,skill,s+i*n,skill,campaign)))
     const mean = fn=>(results.reduce((sum,r)=>sum+fn(r),0)/results.length).toFixed(1)
     const wins = levels.map((_,i)=>results.filter(r=>r.map===i&&r.won).length)

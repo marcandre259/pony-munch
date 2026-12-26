@@ -27,7 +27,7 @@ for (const mode of ['classic', 'rivals', 'friends']) test(`${mode}: all treats a
     assert.ok([...g.food.keys()].every(id => reachable.has(id)))
     assert.ok(g.clouds.every(c => reachable.has(c.home)))
     assert.ok(g.players.every(p => reachable.has(p.home)))
-    const gates = [...g.terrain.values()].filter(t => t === 'gate').length
+    const gates = [...g.terrain.keys()].filter(id => g.shortcut(id)?.open || g.warpExit(id)!==id).length
     assert.equal(reachable.size, g.map.join('').split('.').length - 1 + gates)
     assert.equal([...g.food.values()].filter(i => i === 'apple' || i === 'berry').length, 8)
     if (mode !== 'classic') {
@@ -41,16 +41,16 @@ for (const mode of ['classic', 'rivals', 'friends']) test(`${mode}: all treats a
     }
     assert.equal([...g.food.values()].filter(i => i === 'star').length, 4)
   }
-  assert.equal(layouts.size, 7)
+  assert.equal(layouts.size, 10)
 })
 
 test('Rivals draws three distinct mazes, keeps them through pause and redraws on rematch', t => {
   let draw = .99
   t.mock.method(Math, 'random', () => draw)
   const g = new Game('rivals')
-  assert.deepEqual(g.order, [6,5,4])
+  assert.deepEqual(g.order, [9,8,7])
   draw = 0
-  for (const index of [6,5,4]) {
+  for (const index of [9,8,7]) {
     g.selectLevel(0)
     g.action()
     g.action()
@@ -63,7 +63,7 @@ test('Rivals draws three distinct mazes, keeps them through pause and redraws on
     g.steer('right', 1)
     g.seconds = .01
     frames(g, 1)
-    assert.equal(g.phase, index === 4 ? 'won' : 'cleared')
+    assert.equal(g.phase, index === 7 ? 'won' : 'cleared')
     g.action()
   }
   assert.deepEqual(g.order, [0,1,2])
@@ -73,8 +73,8 @@ for (const mode of ['classic','friends']) test(`${mode}: choose a starting maze,
   const g = new Game(mode)
   g.selectLevel(3)
   g.selectLevel(-1)
-  g.selectLevel(7)
-  for (let i = 3; i < 7; i++) {
+  g.selectLevel(levels.length)
+  for (let i = 3; i < levels.length; i++) {
     assert.equal(g.level, i)
     g.steer('right')
     if (mode === 'friends') g.steer('right', 1)
@@ -82,9 +82,10 @@ for (const mode of ['classic','friends']) test(`${mode}: choose a starting maze,
     assert.equal(g.level, i)
     g.food = new Map([[neighbour(g.pony.id, 'right'), 'berry']])
     frames(g, 11)
-    assert.equal(g.phase, i === 6 ? 'won' : 'cleared')
+    assert.equal(g.phase, i === levels.length-1 ? 'won' : 'cleared')
+    assert.equal(g.fullClear,false)
     g.action()
-    assert.equal(g.canSelect, i === 6)
+    assert.equal(g.canSelect, i === levels.length-1)
   }
   assert.equal(g.level, 0)
 })
@@ -207,6 +208,7 @@ test('the last treat completes each level and winning allows a new run', () => {
     g.steer('right')
     frames(g, 11)
     assert.equal(g.phase, index === levels.length - 1 ? 'won' : 'cleared')
+    assert.equal(g.fullClear,index===levels.length-1)
     assert.equal(g.score, (index + 1) * 50)
     g.action()
     assert.equal(g.phase, 'ready')

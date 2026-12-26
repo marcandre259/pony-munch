@@ -1,7 +1,7 @@
 import { apple, berry, cloud, heart, ink, peel, pony, rect, sparkle, star, surface, type Pen } from './art'
 import { col, Game, height, moves, personalities, position, row, width, type Actor, type Direction } from './game'
 import { arrow, drawTrap, prizes, terrain } from './arcade-art'
-import { glints, halo, inlay, laneLight, medallion } from './maze-scenery'
+import { flourish, glints, halo, inlay, laneLight, medallion, wallColors } from './maze-scenery'
 
 const w = width * 16, h = height * 16
 const ponies = [false, true].map(blue => Array.from({ length: 12 }, (_, n) =>
@@ -28,18 +28,6 @@ function caption(g: Pen, x: number, y: number, text: string, color = '#fff3a1') 
   g.fillText(text,x,y)
   g.restore()
 }
-// Edge, highlight, top, face, shade, bottom and sparkle.
-const walls = [
-  ['#52319e','#fff2fc','#edbcff','#b685f2','#9059d8','#6338af','#ffddff'],
-  ['#903c9c','#fff0ee','#ffbadd','#fd87c8','#db5cba','#a242a3','#ffb3d8'],
-  ['#3f58bb','#e5feff','#9feeff','#6ec9f8','#508ce6','#4656b6','#abf7f6'],
-  ['#ad3167','#fff6da','#ffb9b6','#ff7888','#e64b78','#b7336c','#ffd5bf'],
-  ['#265994','#e0fff0','#91fbe0','#45d9c2','#249fb6','#3071a9','#8dffe0'],
-  ['#4a53ac','#f4ffff','#c8f6ff','#9ad8ff','#7192f6','#635cd5','#edfffd'],
-  ['#a34870','#fffde7','#ffed9e','#ffbd59','#f08751','#bd5363','#fff5ad'],
-]
-const rings = [walls[1], walls[6], walls[4], walls[2], walls[0]]
-
 function maze(game: Game) {
   const g = surface(w, h)
   const solid = new Uint8Array(w * h)
@@ -60,9 +48,8 @@ function maze(game: Game) {
   }
   const stage = game.mapIndex
   function palette(x: number, y: number) {
-    if (stage !== 6) return walls[stage]
     const depth = Math.min(x, w - 1 - x, y, h - 1 - y)
-    return rings[Math.min(rings.length-1,Math.round(depth / 32))]
+    return wallColors(stage,depth)
   }
   laneLight(g,stage)
   const points:number[]=[]
@@ -85,6 +72,9 @@ function maze(game: Game) {
         if (stage === 3 && (x + y) % 16 < 5) color = top
         if (stage === 4 && x % 10 === 4 && y % 8 === 4) color = top
         if (stage === 5 && (x + y) % 23 < 3) color = top
+        if (stage === 7 && (y%7===0 || (x+Math.floor(y/7)*6)%13===0)) color = shade
+        if (stage === 8 && (x%12===0 || y%12===0)) color = (x+y)%12===0 ? light : '#cb9054'
+        if (stage === 9 && (x+2*y)%27<5) color = top
       }
       rect(g, x, y, 1, 1, color)
       if (color===face && !solid[i-3*w]) rect(g,x,y,1,1,'#ffffff38')
@@ -138,12 +128,14 @@ export class Board {
   lastTrail = 0
   private snacks = new Map<number,{time:number; big:boolean}>()
   private remaining = new Map<number,string>()
+  private entered = 0
 
   render(g: Pen, game: Game, clock: number) {
     const reduced=motion.matches
     const time=reduced?600:clock
     if (!this.backdrop || this.map !== game.map) {
       this.map = game.map
+      this.entered = time
       this.backdrop = maze(game)
       this.remaining.clear()
       this.snacks.clear()
@@ -259,7 +251,7 @@ export class Board {
         const sprite=clouds[(scared ? 4 : personalities.indexOf(c.kind))+(blink?5:0)]
         g.drawImage(sprite,x-23-flap,y-21+offset+flap,46+2*flap,42-flap)
         g.globalAlpha=1
-        if (c.warp) caption(g,x,y-18,'!','#75efff')
+        if (c.warp) caption(g,x,y-18,String(Math.ceil(c.warp*2)/2)+'s','#75efff')
         else if (game.freeze) g.drawImage(prizes.Snowflake,x-14,y-15,28,28)
         else if (game.slow) g.drawImage(prizes.Watch,x+8,y,16,16)
       })
@@ -366,5 +358,7 @@ export class Board {
       caption(g,e.x*32+16,e.y*32-10-(reduced?0:(.9-e.life)*34),e.text)
     }
     g.globalAlpha=1
+    const cleared=game.phase==='won' || game.phase==='cleared'
+    if (!reduced && (game.phase==='ready' || cleared)) flourish(g,game.mapIndex,time-this.entered,cleared,game.fullClear)
   }
 }

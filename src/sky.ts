@@ -1,5 +1,6 @@
 import { heart, ink, pixels, pony, rect, sparkle, surface, type Pen } from './art'
 import { nightSky } from './keep'
+import { skyline, skylineMotion } from './skyline'
 
 const letters: Record<string, string[]> = {
   P: ['11111110','11111111','11100111','11100111','11111111','11111110','11100000','11100000','11100000'],
@@ -73,6 +74,10 @@ const ponies = [false, true].map(blue => [
   pony(blue), pony(blue, 0, true), pony(blue, 0, false, false, true),
 ])
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const fish = pixels([
+  '....oooo...o', '..oowoowo.oo', '.owowooowooo', '.oxowooowooo',
+  '..oowoowo.oo', '....oooo...o',
+], {o:'#ff975e', w:'#fff8db', x:ink})
 const balloon=pixels([
   '......aaaaa......',
   '....aapppppaa....',
@@ -104,6 +109,43 @@ const balloon=pixels([
 function weather(g:Pen,level:number,time:number,gap:number) {
   const {width:w,height:h}=g.canvas
   if (gap<36) return
+  if (level===3 || level>=7) skylineMotion(g,level,gap,time)
+  if (level===8 || level===9) return
+  for (const side of [0,1]) {
+    const x=Math.round(side?w-gap*.5:gap*.5)
+    if (level===4) {
+      g.save()
+      if (side) { g.translate(w,0); g.scale(-1,1) }
+      for (let j=0;j<5;j++) {
+        const u=(gap+60)-(time/85+side*83+j*19)%(gap+85)
+        const v=h*(.23+side*.04+j%3*.065)+Math.sin(j+time/550)*3
+        g.drawImage(fish,Math.round(u),Math.round(v),18,9)
+      }
+      g.restore()
+    } else if (level===5) {
+      for (let j=0;j<5;j++) {
+        const dx=(j-2)*10
+        const t=(time/3500+j*.21)%1
+        if (t<.5) sparkle(g,x+dx-2,h*.54-20+Math.abs(dx)+t*14,Math.ceil(Math.sin(t*Math.PI*2)*4),'white')
+      }
+    } else if (level===6) {
+      for (const dir of [-1,1]) for (let j=0;j<20;j++) {
+        const t=(time/1400+j/20)%1
+        rect(g,x+dir*t*31,h*.56-138*t*(1-t),2,3,j%3?'#84ebff':'#fff')
+      }
+      rect(g,x-34,h*.56,68,5,'#f8cefc')
+      rect(g,x-31,h*.56,62,2,'#86dbff')
+    } else if (level===0) {
+      for (let j=0;j<6;j++) {
+        const u=Math.round(x+(j-2.5)*gap/6), v=h*.945+Math.cos(j)*5
+        const sway=Math.round(Math.sin(time/500+j)*2)
+        rect(g,u,v,2,9,'#4b9d62')
+        rect(g,u+sway-4,v-2,9,4,'#ff87a3')
+        rect(g,u+sway-2,v-4,4,8,'#fff2f6')
+        rect(g,u+sway-1,v-1,3,3,'#ffb73e')
+      }
+    }
+  }
   if (level===0 || level===1 || level===3 || level===6) {
     for (const side of [0,1]) {
       const size=side || gap<84?1:2
@@ -117,7 +159,9 @@ function weather(g:Pen,level:number,time:number,gap:number) {
     const x=Math.round((i*97)%Math.floor(gap-18)+9+Math.sin(t*.55)*7)
     const u=i%2?w-x:x
     const y=Math.floor((t*(i%5+4))%h)
-    if (level===4) {
+    if (level===7) {
+      sparkle(g,u,h-y,1+i%3,i%2?'#ffb451':'#ffeb9c')
+    } else if (level===4) {
       const v=h-y
       rect(g,u-2,v-2,5,5,'#aefaff69')
       rect(g,u-1,v-2,2,1,'#ffffff')
@@ -125,6 +169,10 @@ function weather(g:Pen,level:number,time:number,gap:number) {
       sparkle(g,u,y,1+i%3,'#fffaffcc')
     } else if (level===2 || level===6) {
       const pulse=Math.max(0,Math.sin(t*1.7))
+      if (level===2 && pulse>.5) {
+        rect(g,u-3,y-3,7,7,'#b7ff8822')
+        rect(g,u-1,y-1,3,3,'#beff85')
+      }
       if (pulse>.18) sparkle(g,u,y,Math.ceil(3*pulse),'#fffbb1')
     } else if (y>h*.32) {
       const flap=Math.round((Math.cos(t*8)+1)*1.5)
@@ -164,6 +212,9 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
     ['#89f6ef','#42c9e3','#5385d7','#6956ad'],
     ['#323275','#4164ba','#86c9ff','#ffe9fa'],
     ['#8965e7','#d199ff','#ffc6ed','#ffe0b3'],
+    ['#411d51','#a24368','#ff8e4d','#ffda88'],
+    ['#1e3657','#45959b','#ffc27f','#ef8871'],
+    ['#161447','#442b88','#9557d7','#faabed'],
   ]
   skies[level].forEach((c, i) => gradient.addColorStop(i / 3, c))
   g.fillStyle = gradient
@@ -187,24 +238,12 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
     for (let x = 0; x < W * 1.5; x += 42 + Math.floor(rnd() * 80)) {
       for (let y = 0; y < H * .65; y++) rect(g, x - y * .45, y, 5 + Math.floor(y / 9), 1, '#ffffff19')
     }
-    const fish = pixels([
-      '....oooo...o', '..oowoowo.oo', '.owowooowooo', '.oxowooowooo',
-      '..oowoowo.oo', '....oooo...o',
-    ], {o:'#ff975e', w:'#fff8db', x:ink})
     for (let i = 0; i < 36; i++) {
       const x = Math.floor(rnd() * W), y = Math.floor(rnd() * H * .65)
       const r = 2 + i % 4
       oval(x,y,r,r,'#cffdffab')
       oval(x,y,r-1,r-1,'#55ccec')
       rect(g,x-1,y-r+1,2,1,'#fff')
-    }
-    for (const side of [0,1]) {
-      g.save()
-      if (!side) { g.translate(W,0); g.scale(-1,1) }
-      for (let i = 0; i < 4; i++) {
-        g.drawImage(fish, Math.round(W * .81 + i * 20), Math.round(H * (.29 + side * .06) + [0,-10,7,-5][i]), 18,9)
-      }
-      g.restore()
     }
   } else if (level === 5) {
     for (let x = 0; x < W; x++) {
@@ -222,13 +261,13 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
       colors.forEach((c,i) => rect(g,x,y+i*5,1,6,c))
     }
   }
-  if (level !== 4 && level !== 5) for (const left of [true, false]) {
+  if (level < 4 || level===6) for (const left of [true, false]) {
     const at = (x: number) => left ? x : W - x
     puff(at(8), H * (left ? .276 : .235), 2)
     if (W > 390) puff(at(W * .18), H * (left ? .142 : .33), 1)
     puff(at(W * .067), H * (left ? .46 : .41), 1)
   }
-  if (level !== 4) for (let i = 0; i <= W + 60; i += 53) puff(i, H * .67 + rnd() * 18, 2)
+  if (level !== 4 && level<7) for (let i = 0; i <= W + 60; i += 53) puff(i, H * .67 + rnd() * 18, 2)
 
   // Distant ridges and pine trees
   if (level === 5) {
@@ -242,14 +281,14 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
         if (i < 32) rect(g,x-r,top+i,Math.ceil(r/3),1,'#fff')
       }
     }
-  } else if (level !== 4) for (let i = -20; i < W + 100; i += 65) {
+  } else if (level < 4 || level===6) for (let i = -20; i < W + 100; i += 65) {
     const y = H * (.52 + rnd() * .12)
     const radius = 35 + Math.floor(rnd() * 30)
     oval(i, y + 64, radius, 64, '#b39aed')
     oval(i - 5, y + 69, radius - 4, 68, '#d2b5fa')
     oval(i - 10, y + 11, 3, 6, '#e5cbff')
   }
-  if (level !== 4) for (let x = 0; x < W; x++) {
+  if (level !== 4 && level<7) for (let x = 0; x < W; x++) {
     const y = Math.round(H * .68 + Math.sin(x / 43) * 10 + Math.cos(x / 13) * 3)
     if (rnd() < .22) {
       const ht = Math.floor(5 + rnd() * 13)
@@ -390,7 +429,7 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
       if (i % 2) rect(g, x + 2, y - 1, 1, 2, c)
     }
     for (let i = 0; i < W / 18; i++) flower(rnd() * W, lawn + rnd() * (H - lawn), false)
-  } else {
+  } else if (level<7) {
     const [shade, base, light] = level === 4 ? ['#e98788','#ffbe92','#ffebaa'] :
       level === 5 ? ['#8ea0ef','#c3e5ff','#f8ffff'] : ['#c794ec','#ffe0f3','#fffaff']
     rect(g,0,lawn,W,H-lawn,base)
@@ -409,6 +448,25 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
   const board = document.querySelector('.cabinet')!.getBoundingClientRect()
   const footer = [...document.querySelectorAll<HTMLElement>('footer > div')].find(el => el.offsetWidth)!.getBoundingClientRect()
   const gap = board.left / scale
+  if (level===5 && gap>36) for (const x of [gap*.5,W-gap*.5]) {
+    const y=H*.54
+    oval(x,y+16,37,45,'#b6caff')
+    oval(x,y+18,35,44,'#5362ad')
+    oval(x,y+20,30,42,'#232757')
+    for (let j=-2;j<=2;j++) {
+      const u=x+j*10,v=y-20+Math.abs(j)*10
+      for (let k=0;k<50-Math.abs(j)*10;k++) {
+        const r=Math.min(6,Math.floor(k/2))
+        rect(g,u-r,v+k,2*r+1,1,j%2?'#7c83f9':'#42c2f6')
+        rect(g,u-r,v+k,r+1,1,j%2?'#c9b6ff':'#9cfcff')
+        if (k<14) rect(g,u-r,v+k,2,1,'#fffbff')
+        if (k>10 && k<22) rect(g,u+5-(k-11),v+k,2,1,'#e4fffa')
+      }
+    }
+    oval(x,y+31,28,6,'#95dcff')
+    oval(x,y+34,32,6,'#e3ffff')
+  }
+  if (level>=7) skyline(g,level,gap,rnd)
   const small = w / h <= 1.1
   const foot = small ? H - 10 : H * .895
   const space = foot - footer.bottom / scale

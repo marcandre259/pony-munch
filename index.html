@@ -85,7 +85,7 @@
           <div class="stat" id="stage">
             <span id="flag"></span>
             <div><span id="level"></span><strong id="maze-name"></strong></div>
-            <select id="maze-select" aria-label="Choose starting maze" title="Choose starting maze"></select>
+            <button id="maze-select" aria-haspopup="dialog" aria-label="Choose starting maze"></button>
           </div>
           <div class="stat" id="hearts"><div>Lives<strong id="lives"></strong></div></div>
           <div class="stat" id="timer" hidden><div>Time<strong id="seconds"></strong></div></div>
@@ -101,6 +101,10 @@
             <button data-difficulty="Expert">Expert</button>
             <button data-difficulty="Practice">Practice</button>
           </div>
+          <div id="rounds" role="group" aria-label="Rivals match length" hidden>
+            <button data-rounds="3">3 rounds</button>
+            <button data-rounds="10">Championship · 10</button>
+          </div>
           <span id="pace"></span>
           <span id="arcade-note"></span>
           <button id="arcade-help" title="How to play (?)" aria-label="Arcade guide">?</button>
@@ -109,6 +113,7 @@
           <div id="board" role="application" aria-label="Guide your pony with arrow keys or WASD. Collect all treats and dodge storm clouds. Stars let you catch clouds."></div>
           <div id="overlay" hidden>
             <div class="panel" aria-live="polite">
+              <div id="award" hidden></div>
               <h2></h2>
               <p></p>
               <button id="action"></button>
@@ -116,6 +121,13 @@
             </div>
           </div>
         </div>
+        <dialog id="maze-picker" aria-labelledby="maze-title">
+          <div class="guide-top">
+            <h2 id="maze-title">Choose a starting maze</h2>
+            <button aria-label="Close maze picker">×</button>
+          </div>
+          <div id="maze-grid"></div>
+        </dialog>
         <dialog id="arcade-guide" aria-labelledby="arcade-title">
           <div class="guide-top">
             <h2 id="arcade-title"></h2>
