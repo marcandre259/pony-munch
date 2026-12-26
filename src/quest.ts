@@ -1,24 +1,24 @@
 import './quest.css'
-import { Dungeon, bestiary, cols, rows, floors, gear, gifts, items, prices, spells, xpNeeded, slots, rarity, distance, supplyLimit, gearPrice, retrainPrice, type Command, type Item, type Spell, type Hero } from './dungeon'
-import { branches, upgrades } from './skills'
-import { canPounce } from './monsters'
-import { classes, roles, paths, tree, mutations, attributes, training, type Role } from './classes'
-import { Keep, mapView } from './keep'
+import { Dungeon, bestiary, cols, floors, gear, gifts, items, prices, spells, xpNeeded, slots, rarity, distance, supplyLimit, gearPrice, retrainPrice, runVersion, type Command, type Item, type Spell, type Hero } from './dungeon'
+import { branches, isPathSkill, upgrades } from './skills'
+import { canPounce, guardianHints, guardianMoves, killXP } from './monsters'
+import { availableTalents, classes, roles, paths, pathSkills, pathSkill, perks, recharge, talents, talentSkills, inactiveTalents, tree, mutations, attributes, growthInfo, type Role } from './classes'
+import { Keep, mapView, placeAtlas } from './keep'
 import { adventurer, campfire, copyIcon, IconPool, icons, beasts, treasures } from './relics'
 import { flag } from './art'
 import type { Sound } from './game'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const buttons = (selector: string) => document.querySelectorAll<HTMLButtonElement>(selector)
-const saveKey = 'pony-keep-v3'
+const saveKey = `pony-keep-v${runVersion}`
 export type QuestSound = Sound | 'bolt' | 'frost' | 'blink' | 'step' | 'shield'
 const directions: Record<string, number> = { w: -cols, a: -1, s: cols, d: 1, ArrowUp: -cols, ArrowLeft: -1, ArrowDown: cols, ArrowRight: 1 }
 const things: Record<string, string> = {
   key: 'Star key · Opens the gate for the whole party.',
-  chest: 'Treasure chest · Pick one of two pieces of gear.',
-  shop: 'Merchant · Trade coins for supplies. Leaves after one visit.',
-  shrine: 'Star shrine · +4 XP for each pony.',
-  rescue: 'Lost foal · Rescue for 4 XP and a tonic.',
+  chest: 'Treasure chest · Choose gear or a supply.',
+  shop: 'Moon market · Trade coins for supplies once.',
+  shrine: 'Star shrine · +4 XP and gold arrows to your goal.',
+  cache: 'Sunberries · +4 XP and a tonic.',
   trial: 'Trial of stars · Optional ambush. Defeat the pack for a legendary chest.',
   curse: 'Cursed shrine · Trade 5 HP for a legendary chest.',
   vault: 'Champion’s vault · Guaranteed legendary choice.',
@@ -30,7 +30,7 @@ const things: Record<string, string> = {
   grass: 'Grass · Fire spreads to connected grass, webs and barrels.',
   water: 'Water · Freeze it to cross, or use Bolt to shock nearby foes.',
   ice: 'Ice · Safe to cross.',
-  web: 'Web · Stops your movement. Fire clears it.',
+  web: 'Web · Delays your next dodge. Fire clears it.',
   fire: 'Flames · 2 damage to ponies, 3 to foes each round.',
   poison: 'Poison · 2 damage to ponies, 3 to foes each round.',
   wall: 'Ice wall · Blocks movement, sight and arrows.',
@@ -70,6 +70,15 @@ export class Quest {
     $('#atlas').onclick = () => this.map()
     $('#q-goal').onclick = () => this.d.fighting ? this.intentions() : this.map()
     $('#end-turn').onclick = () => this.perform(['end'],'step')
+    $('#cancel-aim').onclick=()=>this.cancel()
+    $('#cast-aim').onclick=()=>this.select(this.view.cursor)
+    $('#cycle-aim').onclick=()=>{
+      const v=this.view
+      if (!v.aim) return
+      v.cursor=v.options[(v.options.indexOf(v.cursor)+1)%v.options.length]
+      this.message('')
+      v.canvas.focus({preventScroll:true})
+    }
     buttons('[data-party]').forEach(b => b.onclick = () => {
       const coop = b.dataset.party === 'coop'
       this.newRun(coop, true)
@@ -80,12 +89,12 @@ export class Quest {
         b.blur()
         if (action === 'bag') this.inventory()
         else if (action === 'skills') this.skills()
-        else if (action==='dash' || action==='disengage') this.perform([action],'step')
+        else if (action === 'path') this.pathAction()
         else if (action === 'guard' || action==='watch') this.perform([action], 'shield')
         else this.aim(this.d.hero.skills[Number(action)-1])
       }
       b.onpointerenter = e => {
-        if (e.pointerType === 'mouse') {
+        if (e.pointerType === 'mouse' && !this.view.aim) {
           this.note = ''
           this.pointed = b.title
           this.describe()
@@ -121,9 +130,10 @@ export class Quest {
     canvas.onpointermove = e => {
       if (e.pointerType !== 'mouse' && !touch) return
       const id = this.view.locate(e)
+      if (this.view.aim && !this.view.targets.includes(id)) return
       if (this.view.cursor !== id) {
         this.note = ''
-        if (!this.view.aim || this.d.targets(this.view.aim).includes(id)) this.view.cursor = id
+        this.view.cursor = id
         this.describe()
       }
     }
@@ -133,7 +143,10 @@ export class Quest {
       this.describe()
     }
     canvas.oncontextmenu = e => { e.preventDefault(); if (!touch) this.cancel() }
-    canvas.onclick = e => { if (!inspected) this.select(this.view.locate(e)) }
+    canvas.onclick = e => {
+      const id=this.view.locate(e)
+      if (!inspected) this.travel(id)
+    }
     this.hud()
   }
   enter(blue: boolean) {
@@ -160,6 +173,7 @@ export class Quest {
     } catch { /* Play without storage in restricted browser contexts. */ }
   }
   render() { this.view.draw(this.d, performance.now()) }
+  get region() { return Math.floor((this.d.floor-1)/3) }
   private message(text: string) {
     this.note = text
     this.pointed = ''
@@ -167,21 +181,29 @@ export class Quest {
   }
   private describe() {
     const d = this.d, v = this.view, id = v.cursor
+    v.inspect(d)
     const m = d.visible.has(id) ? d.monster(id) : undefined, loot = d.loot.get(id), pony = d.pony(id),sign=d.signs.get(id)
     const combo = d.monsters.some(m => d.visible.has(m.at) && m.markedBy && m.markedBy !== d.hero)
-    let text = d.fighting ? d.monsters.some(m=>d.threatens(m)) ? 'Leaving melee risks a hit. Disengage first to move safely.' :
+    const threat=d.monsters.filter(m=>d.visible.has(m.at) && m.warning.includes(d.hero.at))
+      .sort((a,b)=>Number(!!a.charge)-Number(!!b.charge))[0]
+    let text = d.fighting ? threat ? this.warning(threat) :
+      d.monsters.some(m=>d.threatens(m)) ? 'Dodge recharging. Leaving melee risks a hit.' :
       d.hero.stealth ? 'Hidden! Strike for bonus sneak damage. Marked tiles can still hit you.' :
       combo ? 'Hit a foe marked with a gold spark for +2 damage.' :
-      `Move and use a bonus first. Your main action ends the turn.` :
+      `One step or action. Hover to preview a move. T shows enemy attacks.` :
       d.hero.stealth ? 'Hidden! Approach a monster and strike for bonus sneak damage.' :
-      'Tap a path or hold WASD to explore. You can cast while exploring.'
+      'Click a path or hold WASD to explore. You can cast while exploring.'
     if (id>=0 && !d.explored.has(id)) text='Unexplored · Move closer to reveal this area.'
     else if (id===d.crack && id>=0) text='Cracked wall · Walk into it to uncover a secret.'
     else if (id >= 0 && d.tiles.has(id)) {
       if (m) {
         const spec = bestiary[m.kind]
         const hit=distance(id,d.hero.at)===1 ? ` · Strike ~${d.preview(m)}` : ''
-        const info=canPounce(d,m)?'Can pounce and hit from 2 tiles away.':spec.info
+        const info=d.protector(m) ? 'Half damage · Freeze or defeat the wisp.' :
+          m.braced ? 'Braced · Cannot interrupt. Dodge the marked tiles.' : m.boss ? guardianHints[m.kind] :
+          m.recovering && (m.kind==='knight' || m.kind==='sentry') ? 'Recovering · No attack this round.' :
+          m.vault!==undefined ? 'Champion · Drops a legendary chest. Dodge the X.' :
+          canPounce(d,m)?'Can pounce and hit from 2 tiles away.':spec.info
         text = `${m.boss ? 'Boss · ' : m.elite ? m.elite+' ' : ''}${spec.name} · ${m.hp}/${m.max} HP · ${m.damage} DMG${hit} · ${info}`
       } else if (pony) text = pony.hp ? `${pony.name} · ${pony === d.hero ? 'Ready to act.' : 'Walk into your partner to swap places.'}` :
         pony.rescued ? 'Resting until the next floor.' : 'Step into your friend to revive them with 7 HP.'
@@ -189,21 +211,93 @@ export class Quest {
         things[loot] || `${items[loot as Item].name} · ${this.itemInfo(loot as Item)}`
       else if (id === d.exit) text = d.hasKey ? 'Gate open! Enter to choose a blessing for the party.' : `Locked gate · ${d.objective}.`
       else if (d.visible.has(id) && d.arrows.some(a=>a.route.slice(0,3).includes(id))) text='Incoming arrow! Move off this line.'
-      else if (d.visible.has(id) && d.monsters.some(m => m.warning.includes(id))) text = 'Danger! Move out of the marked area.'
+      else if (d.visible.has(id) && d.monsters.some(m => m.warning.includes(id))) {
+        const sources=d.monsters.filter(m=>m.warning.includes(id))
+        const source=sources.find(m=>!m.charge)??sources[0]
+        text=d.visible.has(source.at) ? this.warning(source) : source.charge ? 'Impact in 2 rounds.' : 'Impact next round.'
+      }
       else if (d.visible.has(id) && d.fields.has(id)) text=things[d.fields.get(id)!.kind]
       else if (d.terrain.has(id)) text=things[d.terrain.get(id)!]
-      else if (sign) text=`Passage to ${sign.name} · ${sign.risk?'Monster nest ahead.':'Quieter route.'}`
+      else if (sign && !d.fighting) text=`Click to enter ${sign.name} · ${d.guideSigns.has(id)?`Toward the ${d.guideName}. `:''}${sign.risk?'Monster nest ahead.':'Quieter route.'}`
+      else if (!d.fighting && v.route.length>1) {
+        const end=v.route.at(-1)!
+        const stop=end!==id && (d.loot.has(end) || d.stopsTravel(end))
+        text=`${v.route.length} steps · ${stop?'Stops at the highlighted tile.':'Travel stops for loot or danger.'}`
+      }
     }
     if (v.aim) {
-      const damage=m && d.preview(m,v.aim)
-      const preview = m && damage!==undefined && d.targets(v.aim).includes(id) ? `${bestiary[m.kind].name}: ~${damage} damage` : 'Pick a lit tile'
-      text = `${spells[v.aim].name} · ${preview} · Click or Enter to cast. Esc cancels.`
+      $<HTMLButtonElement>('#cast-aim').disabled=!v.projection
+      $<HTMLButtonElement>('#cycle-aim').disabled=v.options.every(at=>at===id)
+      const hits=v.projection ? [...v.projection.hits] : []
+      const health=v.projection?.losses.flatMap((loss,i)=>{
+        const gain=v.projection!.gains[i]
+        return loss || gain ? [`${d.heroes[i].name} ${loss ? `−${loss}` : `+${gain}`} HP`] : []
+      })
+      const effects=new Map<string,number>()
+      for (const status of v.projection?.statuses.values() ?? []) effects.set(status,(effects.get(status)??0)+1)
+      const changes=[...effects].map(([status,count])=>`${status} ×${count}`)
+      if (health) changes.push(...health)
+      const after=v.projection?.after
+      if (after) {
+        const hp=after.flatMap(({hp},i)=>d.heroes[i].hp ? [`${d.coop?d.heroes[i].name+' ':''}${hp?hp+' HP':'Down!'}`] : [])
+        const partner=d.heroes.find(p=>p!==d.hero && p.hp && !d.hasActed(p))
+        changes.push(`${partner?`If ${partner.name} passes`:'After foes'}: ${hp.join(' / ')}`)
+      }
+      // A chest or shrine can pause resolution for a choice. Clear any
+      // stripes from the previous target until the outcome is known.
+      for (const [i,card] of Array.from($('#heroes').children).entries()) {
+        this.risk(card.querySelector<HTMLElement>('.HP')!,d.heroes[i].hp,after?.[i].hp,true)
+        this.risk(card.querySelector<HTMLElement>('.MP')!,d.heroes[i].mp,after?.[i].mp,true)
+      }
+      const preview = hits.length>1 ? `${hits.length} foes · ~${hits.reduce((sum,[,hit])=>sum+hit,0)} damage` :
+        hits.length ? `${bestiary[hits[0][0].kind].name}: ~${hits[0][1]} damage` : !v.projection ? 'Pick a lit tile' :
+          v.aim==='bloom' && !v.projection.gains.some(Boolean) ? 'Already at full HP' : ''
+      text = [spells[v.aim].name,preview,...changes,!changes.length && 'Click or Enter to cast. Esc cancels.'].filter(Boolean).join(' · ')
     } else if (d.eclipseTiles.has(id) || id<0 && d.eclipseTiles.has(d.hero.at)) {
       text=`Eclipse · ${d.eclipseDamage} damage after the monsters act. Leave violet tiles or defeat the moon-marked caster.`
-    } else if (d.rifts.has(id) || id<0 && d.rifts.size) {
+    } else if (d.rifts.has(id) || id<0 && d.rifts.size && !threat) {
       text='Step on an orange rift to stop a wolf and restore 2 MP to both ponies.'
+    } else if (v.destination) {
+      const {after,at,mp}=v.destination
+      const risk=after<d.hero.hp ? `−${d.hero.hp-after} HP` : at===id ? 'Move here' : 'Step toward target'
+      const tile=d.terrain.get(at)
+      const hint=tile==='web' && d.hero.shoes!=='slippers' && d.hero.shoes!=='sky' ? 'Web · ' : tile==='trap' ? 'Spikes · ' : ''
+      const aimed=d.monsters.filter(m=>m.warning.includes(at) && d.visible.has(m.at)).map(m=>
+        `${bestiary[m.kind].name}${m.charge?' in 2 rounds':''}`)
+      const mana=mp!==d.hero.mp && after ? `, ${mp} MP` : ''
+      text=`${hint}${risk} · After enemies: ${after ? `${after} HP${mana}` : 'Down!'}${aimed.length ? ` · Marked by ${aimed.join(' + ')}` : ''}`
     }
     $('#inspection').textContent = this.note || this.pointed || text
+  }
+  private warning(m:Dungeon['monsters'][number]) {
+    const name=bestiary[m.kind].name
+    if (m.charge) return `${m.firestorm?'Firestorm':name} · ${m.braced?'Braced. ':''}2 rounds. Start moving off the amber tiles.`
+    if (m.braced) return `${name} · Braced. Leave the red tiles or guard.`
+    if (m.blast) return `${name} · Step off the red X or interrupt.`
+    if (m.kind==='knight') return m.root || !this.d.line(m.at,m.warning[0]) ?
+      `${name} · Leap blocked.` : `${name} · Step away from the landing or pin the knight.`
+    if (m.kind==='sentry') return `${name} · Leave the red line to avoid damage and losing 1 MP.`
+    if (m.kind==='archer') return `${name} · Step out of the arrow’s path or interrupt.`
+    if (m.kind==='necromancer') return `${name} · Block the marked tile to stop a revival.`
+    return `${name} · Move off red tiles or interrupt. T shows incoming hits.`
+  }
+  private risk(fill:HTMLElement,value:number,remaining:number|undefined,aiming=false) {
+    const line=fill.closest<HTMLElement>('.meter')!
+    const type=fill.className
+    line.classList.toggle('at-risk',remaining!==undefined && remaining<value)
+    fill.replaceChildren()
+    if (remaining===undefined) {
+      line.title=`${value} ${type}`
+      line.setAttribute('aria-label',line.title)
+      return
+    }
+    if (remaining<value) {
+      const risk=element('div','','incoming')
+      risk.style.width=`${100*(value-remaining)/value}%`
+      fill.append(risk)
+    }
+    line.title=`${aiming?'After casting and enemy actions':'If everyone passes'}: ${value} → ${remaining} ${type}`
+    line.setAttribute('aria-label',line.title)
   }
   private hud() {
     const d = this.d, h = d.hero
@@ -211,25 +305,45 @@ export class Quest {
     const icon = (key: keyof typeof icons) => this.hudIcons.copy(icons[key])
     $('#depth').textContent = `${d.eclipse ? 'Eclipse' : 'Starfall Keep'}  •  ${d.floor}/${floors.length}`
     $('#place').textContent = floors[d.floor-1]
+    const guardian=d.monsters.find(m=>m.boss && d.visible.has(m.at))
+    const meter=$('#guardian')
+    meter.hidden=!guardian
+    if (guardian) {
+      const move=guardian.braced ? `Braced · ${guardian.warning.length ? guardian.charge ? '2' : 'Dodge!' : 'Ready'}` : guardian.frozen ? 'Frozen' : guardian.warning.length ?
+        `${guardian.shockwave?'Shield quake':guardian.firestorm?'Firestorm':guardianMoves[guardian.kind]} · ${guardian.charge ? 2 : 1}` : guardian.furious ? 'Fury' : 'Guardian'
+      const line=element('div','','guardian-line')
+      const hp=element('span')
+      hp.style.width=`${100*guardian.hp/guardian.max}%`
+      line.append(hp)
+      meter.classList.toggle('furious',!!guardian.furious)
+      const label=element('div','','guardian-label')
+      label.append(element('span',bestiary[guardian.kind].name),element('span',move),element('span',`${guardian.hp}/${guardian.max}`))
+      meter.replaceChildren(this.hudIcons.copy(beasts[guardian.kind]),label,line)
+    }
     buttons('[data-party]').forEach(b => b.setAttribute('aria-pressed',String((b.dataset.party === 'coop') === d.coop)))
     mapView(d,$<HTMLCanvasElement>('#mini'))
-    $('#atlas').classList.toggle('below',Math.floor(h.at/cols)<7)
-    $('#atlas').classList.toggle('left',h.at%cols>=cols-9)
+    const atlas=$('#atlas')
+    atlas.hidden=!!this.view.aim
+    placeAtlas(d,atlas)
     const room=[...d.rooms].find(([at])=>distance(at,h.at)<=5)?.[1]
     $('#turn').replaceChildren(element('span',d.fighting ? `Round ${d.round}` : room ?? 'Explore'),element('span',d.fighting ? `${h.name}’s turn` : `${d.coins} coins`))
     $('#budget').replaceChildren(...(d.fighting ? [
-      element('span',`Move ${d.moves}`,d.moves ? '' : 'spent'),
-      element('span',d.bonus ? 'Bonus ✓' : 'Bonus –',d.bonus ? '' : 'spent'),
-      element('span','Main → End'),
-    ] : [element('span',h.stealth ? `Hidden · ${h.stealth}` : 'Free walk'),element('span',`Leader · ${h.name}`)]))
+      element('span','1 action'),
+      element('span',h.dodge ? `Dodge in ${h.dodge}` : 'Dodge ✓',h.dodge ? 'spent' : ''),
+      element('span',d.critIn()===1 ? 'Crit ready!' : `Crit in ${d.critIn()}`),
+    ] : [element('span',h.stealth ? `Hidden · ${h.stealth}` : '1 step = 1 turn'),element('span',`Leader · ${h.name}`)]))
     $('#end-turn').textContent=(d.fighting ? 'Pass' : d.heroes.every(p=>p.hp) && d.coop ? 'Switch pony' : 'Wait')+'  [E]'
+    $('.q-next:not(.aiming)').hidden=!!this.view.aim
+    $('.q-next.aiming').hidden=!this.view.aim
     const party = $('#heroes')
+    const result=d.fighting && d.phase==='play' ? d.forecast() : undefined
+    const forecast=result?.health ?? d.heroes.map(p=>p.hp)
     const previous=[...party.querySelectorAll<HTMLElement>('.XP')].map(el=>el.style.width)
     party.classList.toggle('pair',d.coop)
     party.replaceChildren()
-    for (const p of d.heroes) {
+    for (const [index,p] of d.heroes.entries()) {
       const card = element('div','',`hero ${p.blue ? 'blue' : 'pink'} ${h === p ? 'active' : ''}`)
-      const face = this.hudIcons.copy(adventurer(p.blue,p.role,!p.hp,p.weapon,p.hp>0 && p.hp*4<=p.max))
+      const face = this.hudIcons.copy(adventurer(p.blue,p.role,!p.hp,p,p.hp>0 && p.hp*4<=p.max))
       const stats = element('div')
       const status=!p.hp?'Down':p.stealth?`Hidden ${p.stealth}`:p.guard?`Guard ${p.guard}`:p.courage?`Courage ${p.courage}`:p.watch?'Watching':p.role==='Arcane' ? p.element : ''
       stats.append(element('div', `${p.name} · Lv ${p.level}`, 'name'),
@@ -239,7 +353,7 @@ export class Quest {
         const bar = element('div','','bar')
         const fill = element('div','',type)
         fill.style.width = `${Math.min(100,value/max*100)}%`
-        const from=previous[d.heroes.indexOf(p)]
+        const from=previous[index]
         if (type==='XP' && from && from!==fill.style.width && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
           fill.animate([{width:from},{width:fill.style.width}],{duration:350})
         }
@@ -251,6 +365,8 @@ export class Quest {
           line.title=`${value}/${max} XP · Choose a skill after battle.`
         }
         line.setAttribute('aria-label',`${value} of ${max} ${type}`)
+        const remaining=type==='HP'?forecast[index]:type==='MP'?result?.mana[index]:undefined
+        if (remaining!==undefined && remaining<value) this.risk(fill,value,remaining)
         stats.append(line)
       }
       const worn = element('div','','slots')
@@ -271,38 +387,48 @@ export class Quest {
       party.append(card)
     }
     const descriptions = {
-      guard: `Guard · Block ${d.block} per hit. Recover MP in battle. Covers an adjacent friend.`,
-      watch: `Overwatch · Hit the first enemy that moves within 5 tiles for ${(d.blessings.has('sentry')?10:5)+Math.floor(h.stats[2]/2)} damage${d.blessings.has('sentry')?' and pin it':''}.`,
+      guard: `Guard · Block ${d.block} per hit. Recover MP in battle. ${h.talents.includes('sanctuary')?'Covers a friend within 4 tiles.':'Covers an adjacent friend.'}`,
+      watch: `Overwatch · Hit the first enemy that moves within ${h.weapon==='cometBow'?7:5} tiles for ${h.weapon==='cometBow'?'2 × ':''}${d.watchDamage()} damage${d.blessings.has('sentry')?' and pin it':''}.`,
       bag: 'Bag · Use an item, change equipment or inspect blessings. (B)',
       skills: 'Skills · View your tree, attributes and mutations. (K)',
-      dash: 'Dash · Spend a bonus action to move 3 extra tiles.'+(d.blessings.has('cometBoots')?' Hit adjacent foes for 5.':''),
-      disengage: 'Disengage · Avoid opportunity attacks this turn.'+(d.blessings.has('veil')?' Leave a decoy on clear ground.':''),
     }
+    $('#hotbar').style.setProperty('--count',String(Math.min(h.skills.length,5)))
+    $('#hotbar').classList.toggle('compact',h.skills.length>4)
+    $('#actions').classList.toggle('combat',d.fighting)
     buttons('[data-act]').forEach((b,i) => {
       const key = b.dataset.act as keyof typeof descriptions
-      const spell = i<4 ? h.skills[i] : undefined
-      const quick=key==='dash' || key==='disengage'
-      b.hidden=(quick || key==='watch' || key==='guard') && !d.fighting
-      b.title = spell ? this.skillInfo(h,spell) : i<4 ? 'Learn another skill at level-up.' : descriptions[key]
+      const special=b.dataset.act==='path'
+      const spell = special ? pathSkill(h) : i<10 ? h.skills[i] : undefined
+      b.hidden=special ? !spell || !d.fighting : i<10 ? !spell : (key==='watch' || key==='guard') && !d.fighting
+      if (b.hidden) return
       b.setAttribute('aria-pressed',String(!!spell && spell===this.view.aim))
-      b.disabled=spell ? !d.affordable(spell) || !(d.isBonus(spell) ? d.bonus : d.main) : i<4 || (quick ? !d.bonus : (key==='guard' || key==='watch') && !d.main)
+      b.disabled=!!spell && !d.affordable(spell)
+      const combo=spell && !b.disabled && d.fighting ? d.comboHint(spell) : undefined
+      const bonus=special && d.pathWait()?`Ready in ${d.pathWait()} · `:combo ? `${combo} · ` : ''
+      b.title = spell ? `${spells[spell].name} · ${bonus}${this.skillInfo(h,spell)}` : descriptions[key]
+      b.setAttribute('aria-label',b.title)
+      b.classList.toggle('combo',!!combo)
       b.classList.toggle('dry',b.disabled)
-      const title = element('span',spell ? spells[spell].name : i<4 ? 'Empty' : key==='watch' ? 'Overwatch' : key[0].toUpperCase()+key.slice(1))
-      const subtitle = spell ? `${d.bloodCost(spell) && h.mutations.includes('blood') ? `${h.mp} MP +${d.bloodCost(spell)} HP` : `${d.cost(spell)} MP`} · ${d.isBonus(spell) ? 'Bonus' : 'Main'}` :
-        i<4 ? 'Skill slot' : key==='bag' ? 'Items & gear' : key==='skills' ? h.points ? `+${h.points} points` : `${h.known.length} learned` : quick ? 'Bonus' : 'Main'
-      title.append(element('small',subtitle))
-      b.replaceChildren(icon(spell ?? (i<4?'star':key==='watch'?'bolt':key==='skills' ? 'wand' : key==='dash' ? 'feather' : key==='disengage' ? 'grace' : key)),title,element('kbd', ['1','2','3','4','␣','F','K','B','Q','X'][i]))
+      const title = element('span')
+      title.append(element('b',spell ? spells[spell].name : key==='watch' ? 'Overwatch' : key[0].toUpperCase()+key.slice(1)))
+      const subtitle = spell ? d.bloodCost(spell) && h.mutations.includes('blood') ? `${d.bloodCost(spell)} HP` : `${d.cost(spell)} MP` :
+        key==='bag' ? 'Items & gear' : key==='skills' ? `${h.skills.length+h.talents.length} learned` : key==='guard' ? `Block ${d.block}` : 'React'
+      title.append(element('small',special && d.pathWait() ? `Ready in ${d.pathWait()}` : subtitle))
+      if (combo) title.append(element('strong',combo))
+      b.replaceChildren(icon(spell ?? (key==='watch'?'bolt':key==='skills' ? 'wand' : key)),title,element('kbd',special?'Q':i<10 ? String((i+1)%10) : ['␣','F','K','B'][i-10]))
     })
-    const danger = d.monsters.some(m => m.warning.some(id=>d.visible.has(id))) || d.arrows.some(a=>a.route.some(id=>d.visible.has(id)))
+    const danger=d.heroes.some((p,i)=>p.hp>forecast[i])
+    const loss=h.hp-forecast[d.active]
+    const dangerText=loss>0 ? forecast[d.active] ? `Incoming: −${loss} HP` : 'Lethal hit!' : 'Friend in danger!'
     const goal = $('#q-goal')
-    goal.classList.toggle('danger', danger || !!d.eclipseTiles.size)
+    goal.classList.toggle('danger',danger)
     const next=d.heroes.find(p=>p!==h && p.hp && !d.hasActed(p))
     const foes=d.monsters.filter(m=>d.visible.has(m.at))
     const order=next ? `${next.name} → ` : ''
     const intent=foes.map(m=>`${bestiary[m.kind].name}: ${m.warning.length ? m.charge?'charging':'attacking' : m.frozen?'frozen':m.recovering?'recovering':'ready'}`).join(' · ')
     goal.title=d.fighting ? `Turn order and forecast (T) · ${intent}` : 'Open the explored map'
     goal.replaceChildren(d.boss && !d.hasKey ? this.hudIcons.copy(beasts[d.boss]) : icon(d.hasKey ? 'star' : 'key'),
-      element('span',d.eclipseTiles.size ? 'Dodge violet tiles!' : danger ? 'Dodge red tiles!' : d.rifts.size ? 'Seal orange rifts!' : d.fighting ? `Next: ${order}${foes.length} ${foes.length===1?'foe':'foes'}` : d.objective))
+      element('span',danger ? dangerText : d.rifts.size ? 'Seal orange rifts!' : d.fighting ? `Next: ${order}${foes.length} ${foes.length===1?'foe':'foes'}` : d.objective))
     const latest=d.log[0] ?? ''
     $('#journal').replaceChildren(element('span',this.xpGain && !latest.includes('XP') ? `+${this.xpGain} XP · ${latest}` : latest),element('span','Log ›'))
     this.describe()
@@ -328,27 +454,40 @@ export class Quest {
       this.d.heroes.some((p,i) => p.hp < hp[i]) ? 'hurt' : phase !== 'play' ? 'star' : sound)
     if (phase !== 'play') this.reward()
   }
+  private pathAction() {
+    const skill=pathSkill(this.d.hero)
+    if (!skill) this.message('Choose a path at level 5 to unlock Q.')
+    else if (!this.d.fighting) this.message('Use your path skill in battle.')
+    else if (this.d.pathWait()) this.message(`${spells[skill].name} · Ready in ${this.d.pathWait()}`)
+    else this.aim(skill)
+  }
   private aim(s: Spell) {
     if (this.view.aim === s) { this.cancel(); return }
     this.cancel()
-    if (!(this.d.isBonus(s) ? this.d.bonus : this.d.main)) { this.message('Bonus spent. Move or take a main action.'); return }
     if (!this.d.affordable(s)) { this.message('Need more MP. Guard or hit a foe with your hooves.'); return }
     if (spells[s].target==='self') { this.perform(['cast',s,this.d.hero.at],'shield'); return }
-    const first = this.d.targets(s)[0]
+    this.view.targets=this.d.targets(s)
+    this.view.options=this.d.aimOptions(s,this.view.targets)
+    const first = this.view.options[0]
     if (first === undefined) { this.message(`No target within ${this.d.range(s)} steps. Try moving closer.`); return }
     this.view.aim = s
     this.view.cursor = first
     this.hud()
   }
+  private travel(id:number) {
+    const d=this.d
+    if (!this.view.aim && !d.fighting && d.explored.has(id) && d.signs.has(id)) this.perform(['passage',id],'step')
+    else this.select(id)
+  }
   private select(id: number) {
     const d = this.d, aim = this.view.aim
     if (aim) {
-      if (!d.targets(aim).includes(id)) { this.message('Choose a lit tile, or tap the spell again to cancel.'); return }
+      if (!this.view.targets.includes(id)) { this.message('Choose a lit tile, or press Esc to cancel.'); return }
       this.perform(['cast',aim,id],aim==='bolt' || aim==='blink' || aim==='frost' ? aim : 'trick')
     } else {
       const target = d.route(id).at(-1)
       if (target === undefined) {
-        this.message(id === d.hero.at ? d.fighting ? 'A main action ends your turn. Press E to pass.' : d.objective : !d.moves ? 'Movement spent. Dash or take a main action.' : 'Choose a clear path in the explored area.')
+        this.message(id === d.hero.at ? d.fighting ? 'One step or action. Press E to pass.' : d.objective : 'Choose a clear path in the explored area.')
         return
       }
       if (target === d.exit && !d.hasKey) { this.message(d.objective); return }
@@ -366,7 +505,15 @@ export class Quest {
   }
   key(key: string) {
     if (this.popup.open) {
-      if ((key === 'Escape' || key === 'b') && this.canClose) this.dismiss()
+      const tree=this.content.querySelector('.skill-tree:not([hidden]), .talent-tree:not([hidden])')
+      if (tree && /^[0-9]$/.test(key)) {
+        const node=tree.querySelector<HTMLButtonElement>(`button[data-key="${key}"]`)
+        node?.click()
+        this.content.querySelector<HTMLButtonElement>('.skill-detail button')?.focus({preventScroll:true})
+      }
+      else if (tree && key==='t') this.content.querySelector<HTMLButtonElement>('.lesson-heading button[aria-pressed=false]')?.click()
+      else if (key==='Escape' && this.d.phase==='upgrade') this.perform(['reconsider'],'step')
+      else if ((key === 'Escape' || key === 'b') && this.canClose) this.dismiss()
       else if (/^[1-9]$/.test(key)) this.choices[Number(key)-1]?.click()
       else return false
       return true
@@ -379,11 +526,11 @@ export class Quest {
     else if (key === 'l') this.history()
     else if (key==='e') this.perform(['end'],'step')
     else if (key==='k') this.skills()
+    else if (key==='q') this.pathAction()
     else if (key==='t' && d.fighting) this.intentions()
     else if (key==='v') this.map()
-    else if (key==='q' || key==='x') this.perform([key==='q' ? 'dash':'disengage'],'step')
-    else if (/^[1234]$/.test(key)) {
-      const s=d.hero.skills[Number(key)-1]
+    else if (/^[0-9]$/.test(key)) {
+      const s=d.hero.skills[(Number(key)+9)%10]
       if (s) this.aim(s)
     }
     else if (key === 'Space') this.perform(['guard'],'shield')
@@ -391,7 +538,7 @@ export class Quest {
     else if (key === 'Enter' && v.aim) this.select(v.cursor)
     else if (directions[key]) {
       if (v.aim) {
-        const targets = d.targets(v.aim), delta = directions[key]
+        const targets = v.targets, delta = directions[key]
         if (['empty','tile'].includes(spells[v.aim].target) && targets.includes(v.cursor+delta)) v.cursor += delta
         else v.cursor = targets[(targets.indexOf(v.cursor)+targets.length+Math.sign(delta))%targets.length]
         this.message('')
@@ -427,7 +574,7 @@ export class Quest {
       this.returnToArcade()
     }
   }
-  private row(art: HTMLCanvasElement, name: string, info: string, action?: () => void) {
+  private row(art: HTMLCanvasElement, name: string, info: string, action?: () => void, parent=this.content) {
     const row = element(action ? 'button' : 'div','','choice')
     const label = element('span',name)
     label.append(element('small',info))
@@ -437,7 +584,8 @@ export class Quest {
       this.choices.push(row as HTMLButtonElement)
       if (this.choices.length <= 9) row.append(element('kbd',String(this.choices.length)))
     }
-    this.content.append(row)
+    parent.append(row)
+    return row
   }
   private text(text: string) { this.content.append(element('p',text)) }
   private sub(text: string) { this.content.append(element('h3',text)) }
@@ -477,61 +625,57 @@ export class Quest {
       }
       this.content.append(tabs)
       if (this.started && this.d.phase!=='won' && this.d.phase!=='lost') this.text('Starting a new run ends your current adventure.')
-      if (coop) this.text(second ? `Blossom · ${party[0]}. Now choose for Skye.` : 'Choose for Blossom first, then Skye. Share one device.')
+      if (coop) this.text(second ? `Blossom · ${party[0]}. Now choose for Skye.` : 'Choose for Blossom first, then Skye. Share one keyboard.')
+      const choices=element('div','','classes')
       for (const role of roles) {
         const spec=classes[role]
-        this.row(adventurer(blue || second,role),`${role} · ${spec.hp} HP / ${spec.mp} MP`,
+        const choice=this.row(adventurer(blue || second,role),`${role} · ${spec.hp} HP / ${spec.mp} MP`,
           `${spec.tree.map(t=>spells[t[0]].name).join(' + ')}. ${spec.passive}`,()=>{
             party.push(role)
             if (coop && !second) draw()
             else start(replay.checked || !this.started && !swap ? this.d.seed : undefined)
-          })
-        this.content.lastElementChild!.classList.add('class-choice',role)
+          },choices)
+        choice.classList.add('class-choice',role)
       }
+      this.content.append(choices)
       this.content.append(difficulty)
       if (this.started) this.content.append(same)
       if (ended) this.row(icons.star,'Back to results','Review the finished adventure.',()=>this.reward())
-      this.text('15 floors · Move and use a bonus before your main action. Death ends the run.')
+      this.text('15 floors · One step or action per turn. Death ends the run.')
     }
     draw()
   }
   private itemInfo(item: Item) {
     if (item==='bomb' && this.d.blessings.has('powder')) return 'Hit visible foes and barrels within 5 tiles for 10. Interrupt aimed attacks.'
-    return item==='tonic' ? `Restore ${this.d.healing(9)} HP to the active pony.` : items[item].info
+    const d=this.d
+    if (item==='tonic') return `Restore ${d.healing(d.hero.head==='sunhat'?12:9)} HP.`
+    if (item==='mana' && d.hero.charm==='flaskRing') return `Refill MP and restore ${d.healing(4)} HP.`
+    if (item==='javelin' && d.fighting) {
+      const target=d.monsters.filter(m=>d.sees(d.hero.at,m.at)).sort((a,b)=>distance(a.at,d.hero.at)-distance(b.at,d.hero.at))[0]
+      if (target) return `${bestiary[target.kind].name} · 10 damage and interrupt.`
+    }
+    return items[item].info.replace(/(\d+) HP/g,(_,n)=>`${d.healing(Number(n))} HP`)
   }
   private springInfo() {
     return `Moon spring · +${this.d.healing(6)} HP and +3 MP for each standing pony.`
   }
   private skillInfo(p: Hero,s: Spell) {
     const d=this.d,spec=spells[s],up=p.upgrades[s]
-    const extra=up && ['inferno','scorch','twin'].includes(up) ? ' '+upgrades[up][1] : ''
+    const expanded=up==='downpour' || up==='inferno'
+    const extra=up && !expanded && !['thrift','free','reach','refugeLight'].includes(up) ? ' '+upgrades[up][1] : ''
     const info=s==='bloom' ? `Restore ${d.healing(7)} HP to a pony in sight.` :
       s==='rally' ? `Heal all standing ponies for ${d.healing(5)} and clear webs around you.` :
       s==='wild' ? `Extend your flowers and bunnies by 2 rounds and restore ${d.healing(3)} HP.` :
-      s==='seedling' ? `Grow a flower that heals nearby ponies for ${d.healing(p.path==='Druid'?4:2)} each round.` : spec.info
-    return `${d.isBonus(s,p) ? 'Bonus':'Main'} · ${d.cost(s,p)} MP${spec.range ? ` · Range ${d.range(s,p)}` : ''}. ${info}${extra}`
-  }
-  private train(p: Hero) {
-    const d=this.d
-    const panel=element('div','','attributes')
-    this.text(`Attributes · ${p.points} point${p.points===1?'':'s'} available${p.points && !d.fighting ? ' · Tap to spend' : ''}`)
-    attributes.forEach((name,i)=>{
-      const b=element('button',`${name} ${p.stats[i]}`)
-      b.append(element('small',training[i]))
-      b.disabled=!p.points || d.phase==='play' && d.fighting
-      b.onclick=()=>{
-        this.perform(['train',d.heroes.indexOf(p),i],'star')
-        if (d.phase==='play') this.skills()
-        else if (d.phase==='blessing') this.loadout(p)
-      }
-      panel.append(b)
-    })
-    this.content.append(panel)
+      up==='refugeLight' ? 'Deal hoof damage + 2. Both ponies block 4 per hit. Clear fire and poison under them.' :
+      expanded ? spec.info.replace('3×3','5×5') :
+      s==='seedling' ? `Grow a flower that heals nearby ponies for ${d.healing((p.path==='Druid'?4:2)+Number(p.talents.includes('nectar')))} each round.` : spec.info
+    const wait=isPathSkill(s) ? ` · Every ${recharge(p.level)} rounds` : ''
+    return `${d.cost(s,p)} MP${spec.range ? ` · Range ${d.range(s,p)}` : ''}${wait}. ${info}${extra}`
   }
   private forge(p: Hero,skill?: Spell) {
     const d=this.d,index=d.heroes.indexOf(p)
     this.open(`${p.name} · Forge`,false)
-    this.row(icons.star,'Back to camp',`${d.coins} coins left.`,()=>this.loadout(p))
+    this.row(icons.star,'Back to camp',`${d.coins} coins left.`,()=>this.reward())
     if (skill) {
       this.text(`${spells[skill].name} · Current upgrade: ${upgrades[p.upgrades[skill]!][0]}. Replace for ${retrainPrice} coins.`)
       for (const up of branches(skill)) if (up!==p.upgrades[skill]) {
@@ -555,32 +699,11 @@ export class Quest {
       }
     }
     this.sub(`Change an upgrade · ${retrainPrice} coins`)
-    const skills=p.known.filter(s=>p.upgrades[s] && branches(s).length>1)
+    const q=pathSkill(p)
+    const skills=(q ? [...p.skills,q] : p.skills).filter(s=>p.upgrades[s] && branches(s).length>1)
     if (!skills.length) this.text('Upgrade a skill with multiple options to change it here.')
     for (const s of skills) this.row(icons[s],spells[s].name,`Current: ${upgrades[p.upgrades[s]!][0]}`,
       d.coins>=retrainPrice ? ()=>this.forge(p,s) : undefined)
-  }
-  private loadout(p: Hero,chosen?: Spell) {
-    const d=this.d
-    this.open(`${p.name} · Camp`,false)
-    if (!chosen) {
-      this.row(icons.star,'Back to camp','Finish preparations and choose a blessing.',()=>this.reward())
-      this.sub('Reserve')
-      if (p.skills.length===p.known.length) this.text('Your next replaced skill will appear here.')
-      for (const s of p.known) if (!p.skills.includes(s)) this.row(icons[s],`Equip ${spells[s].name}`,this.skillInfo(p,s),()=>this.loadout(p,s))
-      this.row(icons.hammer,`Forge · ${d.coins} coins`,'Buy gear or change a skill upgrade.',()=>this.forge(p))
-      this.train(p)
-      this.sub('Equipped')
-      p.skills.forEach((s,i)=>this.row(icons[s],`${i+1} · ${spells[s].name}`,this.skillInfo(p,s)))
-      return
-    }
-    this.row(icons[chosen],spells[chosen].name,this.skillInfo(p,chosen))
-    this.text('Choose a slot. The previous skill keeps its upgrade in reserve.')
-    p.skills.forEach((s,i)=>this.row(icons[s],`Replace ${spells[s].name}`,this.skillInfo(p,s),()=>{
-      this.perform(['slot',d.heroes.indexOf(p),i,chosen],'star')
-      this.loadout(p)
-    }))
-    this.row(icons.bag,'Cancel','Keep your current skills.',()=>this.loadout(p))
   }
   private reward() {
     const d = this.d
@@ -593,66 +716,50 @@ export class Quest {
       this.row(icons.feather,'Leave','Continue without taking the risk.',()=>this.perform(['choose',1],'step'))
       return
     }
-    if (d.phase==='replace') {
-      const skill=d.lessons[0].spell
-      this.open(`Learn ${spells[skill].name}`,false)
-      this.row(icons[skill],spells[skill].name,this.skillInfo(pupil,skill))
-      this.text('Four slots full. Swap now or save the new skill for camp. Upgrades stay with their skills.')
-      pupil.skills.forEach((s,i)=>this.row(icons[s],`Replace ${spells[s].name}`,this.skillInfo(pupil,s),()=>this.perform(['choose',i],'star')))
-      this.row(icons.bag,'Save for camp','Keep your four current skills.',()=>this.perform(['choose',4],'star'))
-      this.row(icons.star,'Back to skills','Choose a different skill or upgrade.',()=>this.perform(['reconsider'],'step'))
-      return
-    }
-    if (d.phase==='path' || d.phase==='mutation') {
+    if (d.phase==='path' || d.phase==='mutation' || d.phase==='perk') {
       this.open(`${pupil.name} · Level ${pupil.level}`,false)
-      if (d.phase==='path') {
-        this.text('Choose a specialization for the rest of this run. Both skill branches remain open.')
-        classes[pupil.role].paths.forEach((path,i)=>this.row(adventurer(pupil.blue,pupil.role),path,paths[path],()=>this.perform(['choose',i],'star')))
+      if (d.phase==='perk') {
+        this.text(`Choose a ${pupil.role} perk. Your Q skill now recharges in 4 rounds.`)
+        perks[pupil.role].forEach(([,name,info,icon],i)=>this.row(icons[icon],name,info,()=>this.perform(['choose',i],'star')))
+      } else if (d.phase==='path') {
+        this.text('Choose a path. Cast with Q in battle. Upgrade at level 8.')
+        classes[pupil.role].paths.forEach((path,i)=>{
+          const s=pathSkills[path]
+          this.row(icons[s],`${path} · ${spells[s].name}`,`${paths[path]} Q: ${this.skillInfo(pupil,s)}`,()=>this.perform(['choose',i],'star'))
+        })
       } else {
         this.text('Choose a mutation. It lasts this run and uses no skill slot.')
         d.mutationChoices.forEach((id,i)=>this.row(icons.star,mutations[id][0],mutations[id][1],()=>this.perform(['choose',i],'star')))
       }
       return
     }
-    if (d.phase==='learn' || d.phase==='upgrade') {
+    if (d.phase==='learn' || d.phase==='upgrade' || d.phase==='mastery') {
       const p=d.heroes[d.pupil]
       this.open(d.phase==='learn' ? `${p.name} · Level ${p.level}!` : `Upgrade ${spells[d.lessons[0].spell].name}`,false)
       if (d.phase==='learn') {
-        this.text(`${p.role} · XP ${p.xp}/${xpNeeded(p)} · Recovered up to 2 MP.`)
-        this.train(p)
-        const switcher=element('div','','lesson-heading')
-        const inspect=element('button','Skill tree ›')
-        inspect.onclick=()=>{
-          this.open(`${p.name} · ${p.role}`,false)
-          this.row(icons.star,'Back to level up','Choose from the list or spend attribute points.',()=>this.reward())
-          this.text('Select a skill to learn or upgrade it. Each level gives one choice.')
-          this.skillTree(p,true)
-        }
-        switcher.append(element('h3','Choose one'),inspect)
-        this.content.append(switcher)
-      } else this.text('Choose one improvement for this adventure.')
-      d.lessons.forEach(({spell,upgrade},i)=>{
-        const spec=spells[spell]
-        const known=p.known.includes(spell)
-        this.row(icons[spell],upgrade ? upgrades[upgrade][0] : known ? `Upgrade ${spec.name}` : spec.name,
-          upgrade ? upgrades[upgrade][1] : known ? branches(spell).map(b=>upgrades[b][0]).join(' · ') : this.skillInfo(p,spell),
-          ()=>this.perform(['choose',i],'star'))
-      })
-      if (d.phase==='learn') this.row(icons.heart,'Extra training','Take one more attribute point instead of a skill.',()=>this.perform(['choose',d.lessons.length],'star'))
-      else this.row(icons.star,'Back to skills','Choose a different skill or upgrade.',()=>this.perform(['reconsider'],'step'))
+        this.text(growthInfo(p.role))
+        this.skillTree(p,true)
+        if (!d.lessons.length && !availableTalents(p).length) this.row(icons.star,'Continue','All skills learned.',()=>this.perform(['choose',0],'star'))
+      } else {
+        if (d.phase==='mastery') this.text(`${p.name} · Q · ${this.skillInfo(p,d.lessons[0].spell)}`)
+        d.lessons.forEach(({spell,upgrade},i)=>{
+          if (upgrade) this.row(icons[spell],upgrades[upgrade][0],upgrades[upgrade][1],()=>this.perform(['choose',i],'star'))
+        })
+        if (d.phase==='upgrade') this.row(icons.star,'Back to skills','Choose a different skill or upgrade.',()=>this.perform(['reconsider'],'step'))
+      }
       return
     }
     if (d.phase==='shop') {
       this.open('Moon market',false)
-      this.text(`${d.coins} coins · The merchant leaves after this visit.`)
-      for (const [i,item] of (Object.keys(prices) as Item[]).entries()) {
+      this.text(`${d.coins} coins · One visit only.`)
+      for (const [i,item] of d.market.entries()) {
         this.row(icons[item],`${items[item].name} · ${prices[item]} coins`,`${d.bag[item]}/${supplyLimit} packed. ${this.itemInfo(item)}`,
           d.coins>=prices[item] && d.bag[item]<supplyLimit ? ()=>this.perform(['choose',i],'apple') : undefined)
       }
-      this.row(icons.bag,'Leave','Return to the dungeon.',()=>this.perform(['choose',3],'step'))
+      this.row(icons.bag,'Leave','Return to the dungeon.',()=>this.perform(['choose',d.market.length],'step'))
       return
     }
-    const portrait=(p: Hero)=>adventurer(p.blue,p.role,d.phase==='lost' || d.phase==='blessing',p.weapon)
+    const portrait=(p: Hero)=>adventurer(p.blue,p.role,d.phase==='lost' || d.phase==='blessing',p)
     const showScene=()=>{
       const scene = element('div','','scene ' + d.phase)
       const star = d.phase==='blessing' ? campfire : icons[d.phase === 'chest' ? 'chest' : d.phase === 'lost' ? 'heart' : 'star']
@@ -663,18 +770,38 @@ export class Quest {
     if (d.phase === 'chest') {
       this.open('Treasure!',false)
       showScene()
-      this.text(`Choose for ${d.hero.name}. Replaced gear goes into the saddlebags.`)
+      this.text(d.coop ? 'Pick gear for either pony.' : 'Replaced gear goes into your bag.')
       d.offers.forEach((id,i) => {
         const spec = gear[id], old = d.hero[spec.slot]
-        this.row(icons[id],spec.name,`${rarity(id)} · ${spec.slot}. ${spec.info} ${old ? `Replaces ${gear[old].name}: ${gear[old].info}` : 'Empty slot.'}`,
-          () => this.perform(['choose',i],'apple'))
+        const info=`${rarity(id)} · ${spec.slot}. ${spec.info}`
+        if (!d.coop) {
+          this.row(icons[id],spec.name,`${info} ${old ? `Replaces ${gear[old].name}: ${gear[old].info}` : 'Empty slot.'}`,
+            () => this.perform(['choose',i],'apple'))
+          return
+        }
+        this.row(icons[id],spec.name,info)
+        const recipients=element('div','','recipients')
+        for (const p of [d.hero,d.heroes[1-d.active]]) {
+          const equipped=p[spec.slot]
+          const b=element('button',p.name,p.blue?'skye':'blossom')
+          b.disabled=equipped===id || p!==d.hero && !d.canGive(i)
+          b.append(element('small',equipped===id ? 'Already equipped' : b.disabled ? 'Other class' :
+            equipped ? `Replaces ${gear[equipped].name}` : 'Empty slot'))
+          if (equipped) b.title=gear[equipped].info
+          b.onclick=()=>this.perform(p===d.hero ? ['choose',i] : ['give',i],'apple')
+          this.choices.push(b)
+          if (!b.disabled) b.append(element('kbd',String(this.choices.length)))
+          recipients.append(b)
+        }
+        this.content.append(recipients)
       })
-      this.row(icons.mana,'Keep current gear',d.bag.mana>=supplyLimit ? 'Full stack. Take two coins.' : 'Take a bottle of Moon juice instead.',() => this.perform(['choose',2],'berry'))
+      const alt=d.chestSupply
+      this.row(icons[alt],`Keep gear · Take ${items[alt].name}`,d.bag[alt]>=supplyLimit ? 'Full stack. Take two coins.' : this.itemInfo(alt),() => this.perform(['choose',2],'berry'))
     } else if (d.phase === 'blessing') {
       this.open(`Camp · Floor ${d.floor} clear!`,false)
       showScene()
       this.text(`Next: ${floors[d.floor]}. Everyone recovers ${d.campHeal} HP and all MP.`)
-      for (const p of d.heroes) this.row(portrait(p),`${p.name} · ${p.path ?? p.role}`,`Skills · ${p.known.length-p.skills.length} in reserve · ${p.points} points · Forge (${d.coins} coins)`,()=>this.loadout(p))
+      for (const p of d.heroes) this.row(portrait(p),`${p.name} · Forge · ${d.coins} coins`,'Buy gear or change an upgrade.',()=>this.forge(p))
       this.sub('Choose a blessing to depart')
       d.choices.forEach((id,i) => this.row(icons[id],gifts[id].name,gifts[id].info,() => this.perform(['choose',i],'star')))
     } else {
@@ -707,19 +834,20 @@ export class Quest {
     this.cancel()
     this.open('Turn order')
     this.text(`${d.objective}. Forecast if all remaining ponies pass now:`)
-    const {predictions,health}=d.forecast()
+    const {predictions,health,mana}=d.forecast()
     const result=element('div','','forecast')
     d.heroes.forEach((p,i)=>{
-      if (p.hp) result.append(element('div',`${p.name} · ${p.hp} → ${health[i] ? health[i]+' HP' : 'Down!'}`,health[i]<p.hp?'danger':''))
+      const mp=mana[i]!==p.mp ? ` · ${p.mp} → ${mana[i]} MP` : ''
+      if (p.hp) result.append(element('div',`${p.name} · ${p.hp} → ${health[i] ? health[i]+' HP' : 'Down!'}${mp}`,health[i]<p.hp || mana[i]<p.mp?'danger':''))
     })
     this.content.append(result)
     const order=[d.hero,...d.heroes.filter(h=>h!==d.hero && !d.hasActed(h) && h.hp)]
-    for (const p of order) this.row(adventurer(p.blue,p.role,false,p.weapon),p.name,p===d.hero ? 'Acting now. Main action ends your turn.' : 'Acts before the monsters.')
+    for (const p of order) this.row(adventurer(p.blue,p.role,false,p),p.name,p===d.hero ? 'Acting now. One step or action.' : 'Acts before the monsters.')
     this.sub('Enemy phase')
     for (const m of d.monsters) if (d.visible.has(m.at)) {
       const spec=bestiary[m.kind]
       const intent=(d.isEclipseCaster(m)?'Eclipse caster. ':'')+(predictions.get(m) ?? spec.info)
-      this.row(beasts[m.kind],`${m.elite ?? (m.boss?'Guardian':'')} ${spec.name}`,`${m.hp} HP · ${m.damage} damage · ${intent}`)
+      this.row(beasts[m.kind],`${m.elite ?? (m.boss?'Guardian':'')} ${spec.name}`,`${m.hp} HP · ${m.damage} damage · ${killXP(m)} XP · ${intent}`)
     }
     this.text('Arrows then travel three tiles. Fire, poison, summons and healing resolve last.')
     if (d.eclipseTiles.size) this.text(`Eclipse hits violet tiles for ${d.eclipseDamage} after arrows. Defeat the caster to cancel it.`)
@@ -729,52 +857,106 @@ export class Quest {
     this.cancel()
     this.open('Explored map')
     const map=element('canvas','','full-map')
-    mapView(this.d,map)
+    const d=this.d
+    const locate=mapView(d,map,true)
+    const hint=element('p',d.guideSigns.size ? `Follow gold arrows to the ${d.guideName}.` : 'Click an explored path or treasure.')
     map.onclick=e=>{
-      const b=map.getBoundingClientRect()
-      const id=Math.floor((e.clientX-b.left)*cols/b.width)+cols*Math.floor((e.clientY-b.top)*rows/b.height)
-      if (!this.d.route(id).length) return
+      const id=locate(e)
+      const dest=d.travelTarget(id)
+      if (!d.route(dest).length) {
+        hint.textContent=!d.explored.has(id) ? 'Unexplored.' : id===d.hero.at ? 'You are here.' :
+          id===d.exit ? 'Explore a path to the gate first.' : 'Choose a clear path.'
+        return
+      }
       this.close()
-      this.select(id)
+      this.travel(id)
     }
-    this.content.append(map)
-    this.text('White: you · Blue: friend · Pink: supplies · Gold: key · Mint: gate · Red: monster. Orange arrows point toward monster nests. Mint arrows mark quieter paths.')
-    for (const [at,name] of this.d.rooms) if (this.d.explored.has(at)) {
-      this.row(icons.compass,name,`Travel toward ${at%cols+1}, ${Math.floor(at/cols)+1}`,()=>{
+    this.content.append(map,hint)
+    const destinations=element('div','','destinations')
+    const add=(at:number,art:HTMLCanvasElement,label:string,guided=false,sign?:number)=>{
+      const route=d.route(at)
+      if (!route.length) return
+      const b=element('button',label,guided?'guided':'')
+      b.classList.toggle('risky',sign!==undefined && !!d.signs.get(sign)?.risk)
+      b.onpointerenter=b.onfocus=()=>mapView(d,map,true,route)
+      b.onpointerleave=b.onblur=()=>mapView(d,map,true)
+      b.prepend(this.dialogIcons.copy(art))
+      b.onclick=()=>{
         this.close()
-        this.select(at)
-      })
+        if (sign!==undefined) this.travel(sign)
+        else this.select(at)
+      }
+      this.choices.push(b)
+      destinations.append(b)
     }
-    this.text('Tap an explored tile to travel. You stop for treasure and danger. In combat you can only move as far as your remaining steps allow.')
+    if (d.hasKey) add(d.exit,icons.star,'Star gate')
+    if (d.guardianSight!==undefined && d.boss) add(d.guardianSight,beasts[d.boss],bestiary[d.boss].name)
+    for (const route of d.passages().slice(0,4)) {
+      const art=route.guardian ? beasts[route.guardian] : route.prize ? treasures[route.prize] : icons.compass
+      add(route.at,art,`→ ${route.label}`,route.guided,route.sign)
+    }
+    if (d.explored.has(d.crack)) add(d.crack,icons.spark,'Cracked wall')
+    for (const [at,item] of d.loot) if (d.explored.has(at)) {
+      const label=things[item]?.split(' · ')[0] ?? (item==='spring'?'Moon spring':items[item as Item].name)
+      add(at,treasures[item],label)
+    }
+    this.content.append(destinations)
+    this.text('White: you · Blue: friend · Red: foe · Orange: nest')
   }
   private skills() {
     this.cancel()
     const d=this.d,p=d.hero
     this.open(`${p.name} · ${p.role}`)
     this.text(`Level ${p.level} · ${p.xp}/${xpNeeded(p)} XP · ${p.mp} MP. ${classes[p.role].passive}`)
-    if (p.path) this.text(`${p.path} · ${paths[p.path]}`)
-    else this.text(`Level 5: ${classes[p.role].paths.join(' or ')}.`)
-    this.train(p)
-    if (p.mutations.length) this.sub('Mutations')
-    for (const id of p.mutations) this.text(mutations[id].join(' · '))
-    this.sub('Skill tree')
-    this.text('Select a skill to inspect it. Learn its parent first. Change your four active skills at camp.')
+    this.pathInfo(p)
+    this.text(attributes.map((name,i)=>`${name} ${p.stats[i]}`).join(' · '))
+    this.text(`Each level: ${growthInfo(p.role)}`)
+    if (p.mutations.length) {
+      const list=element('details','','mutations')
+      list.append(element('summary',`Mutations · ${p.mutations.length}`))
+      for (const id of p.mutations) list.append(element('p',mutations[id].join(' · ')))
+      this.content.append(list)
+    }
+    const profile=element('div','','profile')
+    profile.append(...this.content.querySelectorAll(':scope > :not(.dismiss)'))
+    this.content.append(profile)
     this.skillTree(p,false)
+  }
+  private pathInfo(p:Hero) {
+    const s=pathSkill(p)
+    if (!p.path || !s) {
+      this.text(`Level 5: ${classes[p.role].paths.join(' or ')}. Unlock a battle skill on Q.`)
+      return
+    }
+    this.text(`${p.path} · ${paths[p.path]}`)
+    const up=p.upgrades[s]
+    this.row(icons[s],`Q · ${spells[s].name}${up ? ` · ${upgrades[up][0]}` : ' · Upgrade at Lv 8'}`,this.skillInfo(p,s))
+    const perk=perks[p.role].find(([id])=>id===p.perk)
+    if (perk) this.row(icons[perk[3]],perk[1],perk[2])
   }
   private skillTree(p: Hero,learning: boolean) {
     const d=this.d
     const panel=element('div','','skill-tree'),detail=element('div','','skill-detail')
+    const illustration=new IconPool()
+    const illustrate=(art:HTMLCanvasElement)=>{
+      if (!learning) return
+      illustration.reset()
+      detail.prepend(illustration.copy(art))
+    }
     const nodes=tree(p.role)
     const lesson=(s: Spell)=>learning ? d.lessons.findIndex(l=>l.spell===s) : -1
     const inspect=(s: Spell)=>{
       const {level,parent}=nodes.find(n=>n.spell===s)!
       const equipped=p.skills.indexOf(s),up=p.upgrades[s]
-      const status=equipped>=0 ? `Slot ${equipped+1}` : p.known.includes(s) ? 'Reserve' : `Lv ${level} · Requires ${spells[parent].name}`
-      detail.replaceChildren(element('strong',`${spells[s].name} · ${status}`),element('p',this.skillInfo(p,s)),
-        element('small',up ? `Upgrade: ${upgrades[up][0]}` : `Upgrades: ${branches(s).map(k=>upgrades[k][0]).join(' / ')}`))
+      const status=equipped>=0 ? `Key ${(equipped+1)%10}` :
+        !p.skills.includes(parent) ? `Needs ${spells[parent].name}` : p.level<level ? `Lv ${level}` : 'Ready'
+      const upgradesLabel=element('small',up ? `Upgrade: ${upgrades[up][0]}` : `Upgrades: ${branches(s).map(k=>upgrades[k][0]).join(' / ')}`)
+      upgradesLabel.title=(up?[up]:branches(s)).map(k=>upgrades[k].join(' · ')).join('\n')
+      detail.replaceChildren(element('strong',`${spells[s].name} · ${status}`),element('p',this.skillInfo(p,s)),upgradesLabel)
+      illustrate(icons[s])
       const i=lesson(s)
       if (i>=0) {
-        const choose=element('button',`${p.known.includes(s)?'Upgrade':'Learn'} ${spells[s].name}`)
+        const choose=element('button',`${p.skills.includes(s)?'Upgrade':'Learn'} ${spells[s].name}`)
         choose.onclick=()=>this.perform(['choose',i],'star')
         detail.append(choose)
       }
@@ -784,11 +966,11 @@ export class Quest {
       const group=element('div','','track')
       for (const s of track) {
         const index=p.skills.indexOf(s)
-        const b=element('button','',index>=0?'equipped':p.known.includes(s)?'reserve':'locked')
+        const b=element('button','',index>=0?'equipped':'locked')
         b.dataset.spell=s
         const available=lesson(s)>=0
         b.classList.toggle('available',available)
-        const label=available ? p.known.includes(s)?'Upgrade':'Learn' : index>=0 ? `Slot ${index+1}` : p.known.includes(s) ? 'Reserve' : `Lv ${nodes.find(n=>n.spell===s)!.level}`
+        const label=available ? index>=0?'Upgrade':'Learn' : index>=0 ? `Key ${(index+1)%10}` : `Lv ${nodes.find(n=>n.spell===s)!.level}`
         b.append(this.dialogIcons.copy(icons[s]),element('span',spells[s].name),element('small',label))
         b.onclick=()=>{
           inspect(s)
@@ -798,66 +980,168 @@ export class Quest {
       }
       panel.append(group)
     }
-    inspect(learning && d.lessons.length ? d.lessons[0].spell : p.skills[0])
-    this.content.append(panel,detail)
+    const tabs=element('div','','lesson-heading'), talentPanel=element('div','','talent-tree')
+    const talentNodes=talents(p.role), options=learning ? availableTalents(p) : []
+    const inactive=inactiveTalents(talentNodes.map(n=>n.id),p.skills)
+    const skills=element('button','Skills'),passives=element('button',learning ? `Talents · ${options.length}` : 'Talents')
+    tabs.append(skills,passives)
+    const showTalent=(node:typeof talentNodes[number])=>{
+      const parent=talentNodes.find(n=>n.id===node.parent)
+      const status=p.talents.includes(node.id) ? 'Learned' :
+        node.excludes && p.talents.includes(node.excludes) ? 'Other path chosen' :
+        parent && !p.talents.includes(parent.id) ? `Needs ${parent.name}` : p.level<node.level ? `Lv ${node.level}` : 'Ready'
+      detail.replaceChildren(element('strong',`${node.name} · ${status}`),element('p',node.info),
+        element('small',node.excludes ? 'Passive · Choose only one final talent.' : 'Passive · Uses no slot.'))
+      illustrate(icons[node.icon])
+      if (inactive.includes(node.id)) {
+        const needed=talentSkills[node.id]!.map(s=>spells[s].name).join(' or ')
+        detail.append(element('div',`Needs ${needed}.`,'inactive-talent'))
+      }
+      if (options.some(n=>n.id===node.id)) {
+        const choose=element('button',`Learn ${node.name}`)
+        choose.onclick=()=>this.perform(['talent',node.id],'star')
+        detail.append(choose)
+      }
+      for (const b of talentPanel.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.talent===node.id))
+    }
+    for (const node of talentNodes) {
+      const known=p.talents.includes(node.id), available=options.some(n=>n.id===node.id)
+      const b=element('button','',known ? 'equipped' : available ? 'available' : 'locked')
+      b.dataset.talent=node.id
+      const excluded=node.excludes && p.talents.includes(node.excludes)
+      b.append(this.dialogIcons.copy(icons[node.icon]),element('span',node.name),
+        element('small',known ? inactive.includes(node.id)?'Paused':'✓' : excluded ? 'Closed' : available ? 'Learn' : `Lv ${node.level}`))
+      b.onclick=()=>{ showTalent(node); detail.scrollIntoView({block:'nearest'}) }
+      talentPanel.append(b)
+    }
+    const select=(isTalent:boolean)=>{
+      skills.setAttribute('aria-pressed',String(!isTalent))
+      passives.setAttribute('aria-pressed',String(isTalent))
+      if (isTalent) showTalent(options[0] ?? talentNodes[0])
+      else inspect(learning && d.lessons.length ? d.lessons[0].spell : p.skills[0])
+      panel.hidden=isTalent
+      talentPanel.hidden=!isTalent
+    }
+    skills.onclick=()=>select(false)
+    passives.onclick=()=>select(true)
+    select(learning && !d.lessons.length && options.length>0)
+    // Known skills always keep the same number as on the toolbar.
+    const ordered=[0,5,1,2,6,7,3,4,8,9].map(i=>nodes[i].spell)
+    const shortcuts=[...p.skills,...ordered.filter(s=>!p.skills.includes(s))]
+    for (const group of [panel,talentPanel]) group.querySelectorAll('button').forEach((b,i)=>{
+      const index=b.dataset.spell ? shortcuts.indexOf(b.dataset.spell as Spell) : i
+      b.dataset.key=String((index+1)%10)
+      b.append(element('kbd',b.dataset.key))
+    })
+    tabs.append(element('span','T · Switch','tree-hint'))
+    const book=element('div','',learning?'lessons':'abilities')
+    book.append(tabs,panel,talentPanel,detail)
+    this.content.append(book)
   }
-  private inventory() {
+  private inventory(tab='Items') {
     this.cancel()
     const d=this.d, p=d.hero
     this.open('Saddlebags')
-    this.text(`${p.name} · ${d.coins} coins · ${d.attack} hoof damage · +${d.magic} magic. Potions and gear use a bonus action. Bombs end your turn.`)
-    for (const item of Object.keys(items) as Item[]) {
-      const spec=items[item]
-      const usable = d.bag[item] && (item === 'bomb' ? d.main && d.bombTargets().length :
-        d.bonus && (item==='tonic' ? p.hp<p.max : p.mp<p.capacity))
-      this.row(icons[item],`${spec.name} ×${d.bag[item]}`,this.itemInfo(item),usable ? () => this.perform(['use',item],'berry') : undefined)
+    const tabs=element('div','','lesson-heading help-tabs')
+    for (const name of ['Items','Gear','Blessings']) {
+      const b=element('button',name)
+      b.setAttribute('aria-pressed',String(tab===name))
+      b.onclick=()=>this.inventory(name)
+      tabs.append(b)
+    }
+    this.content.append(tabs)
+    if (tab==='Blessings') {
+      if (!d.blessings.size) this.text('Choose a shared blessing at the end of each floor.')
+      for (const id of d.blessings) this.row(icons[id],gifts[id].name,gifts[id].info)
+      return
+    }
+    this.text(`${p.name} · ${d.coins} coins · ${tab==='Items' ? 'Use an item' : 'Change gear'} for one turn.`)
+    if (tab==='Items') {
+      const carried=(Object.keys(items) as Item[]).filter(item=>d.bag[item])
+      if (!carried.length) this.text('No supplies. Find more in rooms, chests and markets.')
+      for (const item of carried) {
+        const usable=d.canUse(item)
+        this.row(icons[item],`${items[item].name} ×${d.bag[item]}`,this.itemInfo(item),usable ? () => this.perform(['use',item],'berry') : undefined)
+      }
+      return
     }
     this.sub('Equipped')
+    const empty=[]
     for (const slot of slots) {
       const id = p[slot]
       if (id) this.row(icons[id],gear[id].name,`${rarity(id)} · ${slot}. ${gear[id].info}`)
-      else this.text(`Empty ${slot} slot · Look for a chest.`)
+      else empty.push(slot)
     }
+    if (empty.length) this.text(`Empty: ${empty.join(', ')}.`)
     if (d.spare.length) this.sub('Spare gear')
-    d.spare.forEach((id,i) => this.row(icons[id],gear[id].name,gear[id].info,d.bonus ? () => this.perform(['equip',i],'apple') : undefined))
-    if (d.blessings.size) this.sub('Blessings')
-    for (const id of d.blessings) this.row(icons[id],gifts[id].name,gifts[id].info)
+    d.spare.forEach((id,i) => {
+      const spec=gear[id], old=p[spec.slot], wearable=d.canWear(p,id)
+      const change=!wearable ? old===id ? 'Already equipped.' : 'Other class.' :
+        old ? `Replaces ${gear[old].name}: ${gear[old].info}` : 'Empty slot.'
+      this.row(icons[id],spec.name,`${rarity(id)} · ${spec.slot}. ${spec.info} ${change}`,
+        wearable ? () => this.perform(['equip',i],'apple') : undefined)
+    })
   }
   private history() {
     this.open('Adventure log')
     this.text(`Seed ${this.d.seed} · ${this.d.kills} monsters defeated`)
     for (const line of this.d.log) this.text(line)
   }
-  private help() {
+  private help(tab='Play') {
+    const d=this.d,p=d.hero
     this.open('Starfall Keep')
-    this.text('Find the star key, or defeat the guardian every third floor. Beat the Dream Eater on floor 15. If the party falls, the entire build is lost.')
-    this.sub('Explore')
-    this.text('Click to travel or use arrows / WASD to step. Sight reaches 7 tiles. Dim areas are remembered. Tap the small map (V) to travel through explored rooms. Hover or hold a tile to inspect it. Look for sparkling cracked walls.')
-    this.text('Inspect passage arrows to see the next room. Orange points to a monster nest. Mint points to a quieter route. Patrols can wander between them.')
-    this.sub('Combat')
-    this.text('Move and take a bonus action first. A main action immediately passes control to your partner or the monsters. E skips your turn. Dodge red tiles. Tap Next or press T to preview damage and turn order. Clear a fight for 2 MP.')
-    this.text('Main: bump a monster to strike and recover MP, cast, guard (Space), revive or throw a bomb. Bonus: drink a potion, change gear, dash (Q) for 3 steps or disengage (X) to avoid a free hit when leaving melee.')
-    this.text('Click a skill, then a lit tile. Keyboard: 1–4, arrows to select, Enter to cast. Esc cancels. F watches for a moving foe. Space guards. K opens your tree. B opens your bag. L opens the log.')
-    this.text('Cast while exploring to prepare an ambush. Spells advance time. Stealth hides you until it expires or you strike. Sneak attacks deal +6 damage. Traps and aimed attacks still hit.')
-    if (this.d.eclipse) this.text('From floor 4, elites and guardians can mark a violet cross. Leave it or defeat the moon-marked caster. Other monsters on the cross take damage too.')
-    if (this.d.eclipse && this.d.coop) this.text('From floor 4 in Eclipse co-op, step on orange rifts to prevent wolves from spawning and restore 2 MP to both ponies. Wolves, bats and furious guardians can jump and hit from 2 tiles away. Roots stop the jump.')
-    this.row(icons.bolt,'Bolt','Strike one foe within 5 steps.')
-    this.row(icons.frost,'Frost','Freeze a 3×3 area, interrupt attacks and turn water into a bridge.')
-    this.row(icons.blink,'Blink','Teleport up to 4 steps. Land on loot to collect it.')
-    this.sub('Local co-op')
-    this.text('Share sight and controls. Switch the leader with E when exploring. Alternate hits on the same foe for +2 damage. Guard also protects an adjacent friend. Walk into a friend to swap places or revive them once per floor. Either pony can take both through the gate.')
-    this.sub('Level up')
-    this.text('Both ponies earn XP together and learn skills independently after combat. Spend attribute points with K. Choose a specialization at level 5 and a mutation every 3 levels. Swap reserve skills at camp.')
-    this.text('At camp choose a pony, then Forge. The party can buy one item per floor. Spend 10 coins to change an existing skill upgrade.')
-    this.sub('Bestiary')
-    for (const k of Object.keys(bestiary) as (keyof typeof bestiary)[]) this.row(beasts[k],bestiary[k].name,bestiary[k].info)
-    this.sub('Supplies')
-    for (const k of ['key','chest','spring','shop','shrine','trial','rescue','curse','vault'] as const) {
+    const tabs=element('div','','lesson-heading help-tabs')
+    for (const name of ['Play','Skills','Foes','Loot']) {
+      const b=element('button',name)
+      b.setAttribute('aria-pressed',String(tab===name))
+      b.onclick=()=>this.help(name)
+      tabs.append(b)
+    }
+    this.content.append(tabs)
+    if (tab==='Play') {
+      this.row(d.boss && !d.hasKey ? beasts[d.boss] : icons.key,d.objective,
+        'Click to move or use WASD / arrows. Open the map (V) to revisit a room. Follow gold arrows.')
+      this.row(icons.rose,'One turn','Step, strike, cast or use an item. Walk into a foe to hit and recover MP. Each step advances the world.')
+      this.row(icons.star,`Critical hit in ${d.critIn()}`,'Direct hits count down to a 50% stronger hit. Sneak attacks trigger critical effects and keep the count.')
+      this.row(icons.guard,'Dodge or guard','Leave red tiles. Amber 2 gives an extra round. Stripes show HP and MP at risk. Press T for details.')
+      this.row(icons.feather,'Dodge',`When ready, your next battle step blocks ${p.mutations.includes('tiny')?5:2} and avoids free hits. Recharges in ${d.dodgeDelay()} rounds.`)
+      if (d.coop) this.row(adventurer(!p.blue,d.heroes[1-d.active].role),'Together',
+        'Each pony acts once before enemies. E switches leaders outside battle. Bump your friend to swap or revive once per floor. Hit the same foe for +2.')
+      this.text('Space: guard · F: overwatch · E: pass · B: bag · L: log · R: new run')
+      this.text('Hover over a tile to inspect it. Beat floor 15 to win. If the party falls, the run ends.')
+      return
+    }
+    if (tab==='Skills') {
+      this.row(adventurer(p.blue,p.role),p.path ?? p.role,classes[p.role].passive)
+      this.pathInfo(p)
+      p.skills.forEach((s,i)=>this.row(icons[s],`${(i+1)%10} · ${spells[s].name}`,this.skillInfo(p,s)))
+      this.text('Click a lit tile or use arrows and Enter. Keys: 1–9, 0, Q. Esc or right-click cancels. Self skills fire at once.')
+      this.text('While aiming, stripes include the spell cost and enemy attacks.'+(d.coop?' The forecast assumes your partner passes.':''))
+      this.text('Gold means a combo is ready. Numbered skills also work while exploring. Q is for combat. Each cast advances time.')
+      this.sub('Level up')
+      this.text('K opens your tree. Learn a skill, upgrade or talent. Every 3 levels choose a mutation. Upgrade Q at level 8. Choose a class perk at 11. Q recharges faster at 11 and 14.')
+      this.text(`Automatic growth: ${growthInfo(p.role)}. In the tree, press T to switch tabs. Pick a number and press Enter to confirm.`)
+      return
+    }
+    if (tab==='Foes') {
+      const visible=new Set(d.monsters.filter(m=>d.visible.has(m.at)).map(m=>m.kind))
+      if (d.eclipse) this.text('Dodge the violet X or defeat the moon-marked caster. Elites brace after an interrupt.')
+      if (d.coop) this.text(`From floor ${d.eclipse?4:6}, step on orange rifts to stop wolves and restore 2 MP.`)
+      this.text('Guardians gain power at half HP. After an interrupt they brace: dodge the next attack. A crown marks an elite. A chest marks a champion.')
+      this.text('Hover over a foe to see its marked tiles. Blasts clear flowers and bunnies. Keep them outside the blast.')
+      if (d.boss) this.row(beasts[d.boss],guardianMoves[d.boss]!,guardianHints[d.boss]!)
+      for (const k of new Set([...visible,...Object.keys(bestiary) as (keyof typeof bestiary)[]])) {
+        this.row(beasts[k],bestiary[k].name,bestiary[k].info)
+      }
+      return
+    }
+    this.text('Click an arrow to travel. Orange means monsters. Mint marks a quieter path. Look for sparkling cracked walls.')
+    this.row(icons.bag,'Saddlebags · B','Carry four of each item. Replaced gear goes in the shared bag. The camp forge sells gear and changes upgrades.')
+    for (const k of ['key','chest','spring','shop','shrine','trial','cache','curse','vault'] as const) {
       const [title,info]=(k==='spring' ? this.springInfo() : things[k]).split(' · ')
       this.row(treasures[k],title,info)
     }
     this.sub('Terrain')
     this.text('Bolt conducts through water. Fire spreads across grass and webs. Barrels explode and can set off other barrels. Kick enemies into spikes. Walls and pillars stop arrows.')
-    this.text('Use the restart button to choose a solo pony, enable Eclipse difficulty or replay the same seed. This tab saves your run after each action if browser storage is available.')
   }
 }

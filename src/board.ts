@@ -1,15 +1,19 @@
 import { apple, berry, cloud, heart, ink, peel, pony, rect, sparkle, star, surface, type Pen } from './art'
 import { col, Game, height, moves, personalities, position, row, width, type Actor, type Direction } from './game'
 import { arrow, drawTrap, prizes, terrain } from './arcade-art'
+import { glints, halo, inlay, laneLight, medallion } from './maze-scenery'
 
 const w = width * 16, h = height * 16
-const ponies = [false, true].map(blue => Array.from({ length: 8 }, (_, n) =>
-  pony(blue, n % 4 === 3 ? 0 : n % 4, n % 4 === 3, n >= 4)))
-const clouds = Array.from({ length: 5 }, (_, n) => cloud(n % 4, n === 4))
+const ponies = [false, true].map(blue => Array.from({ length: 12 }, (_, n) =>
+  pony(blue, n % 6 === 5 ? 0 : n % 6, n % 6 === 5, n >= 6,n%6===1)))
+const clouds = Array.from({ length: 10 }, (_, n) => cloud(n % 5, n%5===4,n>=5))
 const food = { berry, apple, star }
 const rainbow = ['#ff6aa5','#ffda6c','#78ffcd','#6dc9ff','#cb8dff']
 const team = ['#ff82b5', '#65eaff']
 const directions = Object.keys(moves) as Direction[]
+const gleam=halo('#ffc644'), blush=halo('#ff4a78')
+const auras=[halo('#ff6fab'),halo('#63edff')]
+const motion=matchMedia('(prefers-reduced-motion: reduce)')
 function caption(g: Pen, x: number, y: number, text: string, color = '#fff3a1') {
   g.save()
   g.font = '15px "Press Start 2P"'
@@ -26,7 +30,7 @@ function caption(g: Pen, x: number, y: number, text: string, color = '#fff3a1') 
 }
 // Edge, highlight, top, face, shade, bottom and sparkle.
 const walls = [
-  ['#6240ba','#ffe2ff','#dba4ff','#af75f5','#9059e0','#6639b6','#ce97ff'],
+  ['#52319e','#fff2fc','#edbcff','#b685f2','#9059d8','#6338af','#ffddff'],
   ['#903c9c','#fff0ee','#ffbadd','#fd87c8','#db5cba','#a242a3','#ffb3d8'],
   ['#3f58bb','#e5feff','#9feeff','#6ec9f8','#508ce6','#4656b6','#abf7f6'],
   ['#ad3167','#fff6da','#ffb9b6','#ff7888','#e64b78','#b7336c','#ffd5bf'],
@@ -58,17 +62,16 @@ function maze(game: Game) {
   function palette(x: number, y: number) {
     if (stage !== 6) return walls[stage]
     const depth = Math.min(x, w - 1 - x, y, h - 1 - y)
-    return rings[Math.round(depth / 32)]
+    return rings[Math.min(rings.length-1,Math.round(depth / 32))]
   }
-  rect(g, 0, 0, w, h, stage === 4 ? '#102e4e' : stage === 5 ? '#191f4e' : '#231944')
-  for (let n = 0; n < 500; n++) {
-    rect(g, (n * 7919) % w, (n * 2711) % h, 1, 1, '#382758')
-  }
+  laneLight(g,stage)
+  const points:number[]=[]
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x
       if (!solid[i]) {
-        if (solid[i - w] || solid[i - w * 2]) rect(g, x, y, 1, 1, '#160f33')
+        if (solid[i-w] || solid[i-w*2] || solid[i-1] || solid[i+1]) rect(g,x,y,1,1,'#130e32ac')
+        else if (solid[i-w*4] || solid[i-2] || solid[i+2]) rect(g,x,y,1,1,'#110b2d4d')
         continue
       }
       const [edge, light, top, face, shade, bottom] = palette(x, y)
@@ -76,11 +79,16 @@ function maze(game: Game) {
         !solid[i + w * 2] ? bottom : !solid[i - 1] ? top : !solid[i + 1] ? shade :
         !solid[i - 2 * w] ? top : !solid[i + w * 3] ? shade : face
       if (color === face) {
+        if (stage===0 && (x+y)%33<5) color='#c093fa'
+        if (stage===1 && (y+Math.floor(x/6)%2)%9<2) color='#ff9dd1'
+        if (stage===2 && (x+Math.floor(y/7)*2)%14<2) color='#62bbeb'
         if (stage === 3 && (x + y) % 16 < 5) color = top
         if (stage === 4 && x % 10 === 4 && y % 8 === 4) color = top
         if (stage === 5 && (x + y) % 23 < 3) color = top
       }
       rect(g, x, y, 1, 1, color)
+      if (color===face && !solid[i-3*w]) rect(g,x,y,1,1,'#ffffff38')
+      if (color===face && !solid[i+4*w]) rect(g,x,y,1,1,'#3d14642b')
       if (color === light && solid[i + 2] === 0) rect(g, x, y, 1, 1, top)
     }
   }
@@ -94,39 +102,77 @@ function maze(game: Game) {
       }
     }
   }
-  for (let v = 0; v < height - 1; v++) {
-    for (let u = 0; u < width - 1; u++) {
+  for (let v = 0; v < height; v++) {
+    for (let u = 0; u < width; u++) {
+      if (!wall(u,v)) continue
+      const k=Math.min(u,width-1-u)+7*v
+      const tx=u*16+8,ty=v*16+7
+      if (k%3===0 && (!wall(u-1,v) && !wall(u+1,v) || !wall(u,v-1) && !wall(u,v+1))) {
+        const [,light,,,shade]=palette(tx,ty)
+        inlay(g,tx,ty,stage,light,shade)
+        points.push(tx*2,ty*2)
+      }
       if (![v, v + 1].every(y => wall(u, y) && wall(u + 1, y))) continue
       if (wall(u - 1, v) && wall(u - 1, v + 1)) continue
+      if (wall(u,v-1) && wall(u+1,v-1)) continue
       let end = u + 1
       while (wall(end + 1, v) && wall(end + 1, v + 1)) end++
-      const x = (end + u + 1) * 8, y = (v + 1) * 16 - 1
+      let bottom=v+1
+      while (bottom+1<height && game.map[bottom+1].slice(u,end+1)==='#'.repeat(end-u+1)) bottom++
+      const x = (end + u + 1) * 8, y = (v+bottom+1)*8-1
       if (x < 20 || x > w - 20) continue
-      const [, light,,, shade,, accent] = palette(x, y)
-      sparkle(g, x, y + 1, 5, shade)
-      sparkle(g, x, y, 4, light)
-      for (const d of [-9, 9]) sparkle(g, x + d, y, 1, accent)
+      const [, light,,, shade] = palette(x, y)
+      medallion(g,stage,x,y,end-u+1,shade,light)
+      points.push(x*2,y*2)
     }
   }
-  return g.canvas
+  return {art:g.canvas,points}
 }
 
 export class Board {
   skin = 0
-  backdrop?: HTMLCanvasElement
+  backdrop?: ReturnType<typeof maze>
   map?: string[]
   facing = [1, 1]
   trails: {x: number, y: number}[][] = [[], []]
   lastTrail = 0
+  private snacks = new Map<number,{time:number; big:boolean}>()
+  private remaining = new Map<number,string>()
 
-  render(g: Pen, game: Game, time: number) {
+  render(g: Pen, game: Game, clock: number) {
+    const reduced=motion.matches
+    const time=reduced?600:clock
     if (!this.backdrop || this.map !== game.map) {
       this.map = game.map
       this.backdrop = maze(game)
+      this.remaining.clear()
+      this.snacks.clear()
+      this.trails=[[],[]]
     }
     g.imageSmoothingEnabled = false
-    g.drawImage(this.backdrop, 0, 0, w * 2, h * 2)
+    g.drawImage(this.backdrop.art, 0, 0, w * 2, h * 2)
+    if (!reduced) glints(g,game.mapIndex,this.backdrop.points,time)
     terrain(g,game,time)
+    if (reduced || game.phase==='ready') this.snacks.clear()
+    if (this.remaining.size!==game.food.size) {
+      if (!reduced && game.phase!=='ready') {
+        for (const [id,item] of this.remaining) {
+          if (!game.food.has(id)) this.snacks.set(id,{time,big:item!=='dot'})
+        }
+      }
+      this.remaining=new Map(game.food)
+    }
+    for (const [id,bite] of this.snacks) {
+      const f=(time-bite.time)/(bite.big?500:285)
+      if (f>=1) { this.snacks.delete(id); continue }
+      const x=col(id)*32+16,y=row(id)*32+16
+      const count=bite.big?10:5
+      for (let n=0;n<count;n++) {
+        const a=n*Math.PI*2/count+id, r=7+(bite.big?33:17)*Math.sqrt(f)
+        const size=Math.ceil((bite.big?6:3)*(1-f))
+        sparkle(g,x+Math.cos(a)*r,y+Math.sin(a)*r-f*10,size,bite.big?rainbow[n%5]:n%2?'#ffda68':'#fff5c4')
+      }
+    }
     for (const [id, item] of game.food) {
       const x = col(id) * 32 + 16, y = row(id) * 32 + 16
       if (game.food.size <= 10) {
@@ -134,17 +180,21 @@ export class Board {
       }
       if (game.drops.has(id)) continue
       if (item === 'dot') {
-        rect(g, x - 3, y - 3, 6, 6, '#ffad80')
-        rect(g, x - 3, y - 3, 6, 4, '#ffe2a5')
-        rect(g, x - 3, y - 3, 2, 2, '#fffadd')
+        rect(g,x-3,y-3,6,7,'#ee945f')
+        rect(g,x-4,y-2,8,4,'#ffcf7c')
+        rect(g,x-2,y-4,4,7,'#ffe7a2')
+        rect(g,x-2,y-3,3,3,'#fffbe4')
       } else if (item === 'star') {
         const bounce = Math.round(2 * Math.sin(time / 280))
+        g.drawImage(gleam,x-32-bounce,y-32-bounce,64+bounce*2,64+bounce*2)
         g.drawImage(star, x - 17, y - 16 + bounce, 34, 32)
         sparkle(g, x + 15, y + 8, 3 + bounce, '#fff8aa')
         sparkle(g, x - 13, y - 11, 3 - bounce, '#fff8aa')
       } else {
         if (game.fruitRush) sparkle(g, x + 11, y - 8, Math.round(6 + Math.sin(time / 85) * 3), '#fffaae')
+        g.drawImage(blush,x-23,y-23,46,46)
         g.drawImage(food[item], x - 14, y - 13, 28, 26)
+        if (!reduced && (time+id*53)%3200<350) sparkle(g,x-5,y-4,4,'white')
         if (game.fruitHeals && game.lives < game.rules.hearts) g.drawImage(heart, x + 4, y - 18, 14, 12)
       }
     }
@@ -175,20 +225,23 @@ export class Board {
     }
     game.players.forEach((p, index) => {
       const trail = this.trails[index]
-      if ((p.power || p.dash) && time - this.lastTrail > 25) {
+      if (reduced || game.phase==='ready') trail.length=0
+      else if ((p.power || p.dash) && time - this.lastTrail > 25) {
         trail.unshift(position(p))
         trail.length = Math.min(15, trail.length)
       } else if (!p.power && !p.dash) trail.length = 0
       trail.forEach(({ x, y }, i) => {
         g.globalAlpha = 0.87 - i * 0.055
-        rect(g, x * 32 + 10, y * 32 + 10, 12, 12, rainbow[i % 5])
+        const size=10-Math.floor(i/2)
+        rect(g,x*32+16-size,y*32+16-size,size*2,size*2,rainbow[i%5])
+        if (i%3===1) sparkle(g,x*32+16,y*32+16,size/2|0,'white')
       })
     })
     if (time - this.lastTrail > 25) this.lastTrail = time
     g.globalAlpha = 1
     game.clouds.forEach((c, i) => {
       if (c.rest > .85) return
-      const scared = game.players.every(p => p.power > 1.8 || p.power && Math.floor(time / 150) % 2)
+      const scared = game.players.every(p => p.power > 1.8 || p.power && (reduced || Math.floor(time / 150) % 2))
       const offset = Math.round(Math.sin(time / 230 + i * 3) * 2)
       draw(c, (x, y) => {
         if (c.rest) {
@@ -199,8 +252,12 @@ export class Board {
           sparkle(g,x+10,y-8,3+Math.round(Math.sin(time/75)*2),'white')
           return
         }
-        if (c.warp) g.globalAlpha = Math.floor(time/120)%2 ? .55 : .18
-        g.drawImage(clouds[scared ? 4 : personalities.indexOf(c.kind)], x - 21, y - 18 + offset, 42, 38)
+        if (c.warp) g.globalAlpha = reduced || Math.floor(time/120)%2 ? .55 : .18
+        rect(g,x-13,y+15,26,4,'#170e3299')
+        const flap=reduced || game.freeze ? 0 : Math.round(Math.sin(time/155+i)*2)
+        const blink=!reduced && !game.freeze && (time+i*816)%3650<115
+        const sprite=clouds[(scared ? 4 : personalities.indexOf(c.kind))+(blink?5:0)]
+        g.drawImage(sprite,x-23-flap,y-21+offset+flap,46+2*flap,42-flap)
         g.globalAlpha=1
         if (c.warp) caption(g,x,y-18,'!','#75efff')
         else if (game.freeze) g.drawImage(prizes.Snowflake,x-14,y-15,28,28)
@@ -210,10 +267,13 @@ export class Board {
     const duo = game.mode !== 'classic'
     game.players.forEach((p, i) => {
       if (p.dir === 'left' || p.dir === 'right') this.facing[i] = p.dir === 'left' ? -1 : 1
-      const gallop = p.walking && game.phase !== 'hurt'
-      const frame = gallop ? 1 + Math.floor(time / 110) % 2 : time % 3800 < 150 ? 3 : 0
-      const bob = Math.round(Math.sin(time / (gallop ? 68 : 320)) * 1.6)
+      const gallop = !reduced && p.walking && game.phase !== 'hurt'
+      const stride=time/(p.dash?45:75)
+      const frame = gallop ? 1 + Math.floor(stride) % 4 : time % 3800 < 150 ? 5 : 0
+      const bob = reduced?0:Math.round(gallop?-2*Math.cos(stride*Math.PI/2):Math.sin(time/320)*1.6)
       draw(p, (x, y) => {
+        g.drawImage(p.power?gleam:auras[duo?i:this.skin],x-37,y-37,74,74)
+        rect(g,x-16,y+19,32,5,'#160d32aa')
         g.save()
         g.translate(x, y + bob)
         if (p.magnet) {
@@ -223,11 +283,11 @@ export class Board {
           g.arc(0, 0, p.magnet * 240, 0, Math.PI * 2)
           g.stroke()
         }
-        if (p.grace && Math.floor(time / 90) % 2 || game.hidden(p)) g.globalAlpha = .55
+        if (p.grace && (reduced || Math.floor(time / 90) % 2) || game.hidden(p)) g.globalAlpha = .55
         g.save()
         g.scale(this.facing[i], 1)
-        if (game.phase === 'hurt' || p.spin || p.rest) g.rotate((p.spin || p.rest || game.timer) * Math.PI * 2)
-        g.drawImage(ponies[duo ? i : this.skin][frame + (p.power ? 4 : 0)], -29, -27, 58, 53)
+        if (!reduced && (game.phase === 'hurt' || p.spin || p.rest)) g.rotate((p.spin || p.rest || game.timer) * Math.PI * 2)
+        g.drawImage(ponies[duo ? i : this.skin][frame + (p.power ? 6 : 0)], -29, -27, 58, 53)
         g.restore()
         if (game.phase === 'ready' || p.power) {
           sparkle(g, -23, -15, 4 + bob, '#ffec8f')
@@ -283,11 +343,11 @@ export class Board {
       if (p.power) {
         const x = duo ? (i ? 600 : 32) : w - 84
         rect(g, x, 9, 168, 10, ink)
-        const warning = p.power <= 1.8 && Math.floor(time/150)%2
+        const warning = p.power <= 1.8 && (reduced || Math.floor(time/150)%2)
         rect(g, x + 2, 11, Math.ceil(164 * p.power / game.rules.power), 6, warning ? '#ff4966' : duo ? team[i] : '#ffe962')
       }
     })
-    if (game.blast) {
+    if (game.blast && !reduced) {
       g.save()
       g.lineWidth=6
       g.globalAlpha=Math.min(.8,game.blast*2)
@@ -303,7 +363,7 @@ export class Board {
     }
     for (const e of game.popups) {
       g.globalAlpha=Math.min(1,e.life*4)
-      caption(g,e.x*32+16,e.y*32-10-(.9-e.life)*34,e.text)
+      caption(g,e.x*32+16,e.y*32-10-(reduced?0:(.9-e.life)*34),e.text)
     }
     g.globalAlpha=1
   }

@@ -72,11 +72,75 @@ function random(seed: number) {
 const ponies = [false, true].map(blue => [
   pony(blue), pony(blue, 0, true), pony(blue, 0, false, false, true),
 ])
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const balloon=pixels([
+  '......aaaaa......',
+  '....aapppppaa....',
+  '...apppwwwpppa...',
+  '..apwwwwwwppppa..',
+  '.apwwypwwppypppa.',
+  '.apwyypppppyyppa.',
+  'apppyypppppyypppa',
+  'apppyywwpwwyypppa',
+  'apppyywwwwwyypraa',
+  'apppyywwwwwyyprra',
+  '.apppywwwwwyprra.',
+  '.apppyypwwyyrraa.',
+  '..arppyypyyrraa..',
+  '...arppyyyrraa...',
+  '....arpppprra....',
+  '.....arrarra.....',
+  '......aaaaa......',
+  '......a...a......',
+  '......a...a......',
+  '.....aaaaaaa.....',
+  '.....ayyyyya.....',
+  '.....aooooaa.....',
+  '......aaaaa......',
+],{a:'#914574',p:'#ff809e',w:'#fff7db',y:'#ffcf66',r:'#dc5487',o:'#dd824f'})
+
+// Decorative motion stays outside the cabinet. All positions are calculated
+// in the low-resolution landscape, independently of the gameplay clock.
+function weather(g:Pen,level:number,time:number,gap:number) {
+  const {width:w,height:h}=g.canvas
+  if (gap<36) return
+  if (level===0 || level===1 || level===3 || level===6) {
+    for (const side of [0,1]) {
+      const size=side || gap<84?1:2
+      const x=gap*(.46+.21*Math.sin(time/12900+side*3))
+      const y=h*(.23+.095*Math.sin(time/5700+side*2.4))
+      g.drawImage(balloon,Math.round((side?w-x:x)-8*size),Math.round(y-11*size),17*size,23*size)
+    }
+  }
+  for (let i=1;i<=38;i++) {
+    const t=time/1000+i*73
+    const x=Math.round((i*97)%Math.floor(gap-18)+9+Math.sin(t*.55)*7)
+    const u=i%2?w-x:x
+    const y=Math.floor((t*(i%5+4))%h)
+    if (level===4) {
+      const v=h-y
+      rect(g,u-2,v-2,5,5,'#aefaff69')
+      rect(g,u-1,v-2,2,1,'#ffffff')
+    } else if (level===5) {
+      sparkle(g,u,y,1+i%3,'#fffaffcc')
+    } else if (level===2 || level===6) {
+      const pulse=Math.max(0,Math.sin(t*1.7))
+      if (pulse>.18) sparkle(g,u,y,Math.ceil(3*pulse),'#fffbb1')
+    } else if (y>h*.32) {
+      const flap=Math.round((Math.cos(t*8)+1)*1.5)
+      const tone=i%3?'#ff7fa2':'#ffe176'
+      rect(g,u-1,y,3,1,'#bc5980')
+      rect(g,u-2,y-flap,2,flap,tone)
+      rect(g,u+1,y-flap,2,flap,tone)
+      rect(g,u-1,y-1,1,1,'#fffedb')
+    }
+  }
+}
 
 export function landscape(canvas: HTMLCanvasElement, level: number) {
   if (document.body.classList.contains('delving')) {
-    nightSky(canvas)
-    return () => {}
+    const render=nightSky(canvas,level)
+    return (time:number)=>render(reduced.matches?1500:time)
   }
   const screen = canvas.getContext('2d')!
   const { innerWidth: w, innerHeight: h } = window
@@ -370,15 +434,23 @@ export function landscape(canvas: HTMLCanvasElement, level: number) {
     oval(x, y, 7, 4, '#83d95f')
     if (rnd() > .25) flower(x, y - 5, true)
   }
+  let lastFrame=-1, lastHover=-1
   const draw = (time: number, celebrate = false) => {
+    if (reduced.matches) time=800
+    const frame=Math.floor(time/40)
+    const hover=buttons[0].matches(':hover, :focus-visible')?0:buttons[1].matches(':hover, :focus-visible')?1:-1
+    if (frame===lastFrame && lastHover===hover) return
+    lastFrame=frame
+    lastHover=hover
     screen.drawImage(g.canvas, 0, 0)
+    weather(screen,level,time,gap)
     if (pw < 30) return
     for (const side of [0, 1]) {
       screen.save()
       if (side) { screen.translate(W, 0); screen.scale(-1, 1) }
       const frame = time + side * 2340
-      const active = buttons[side].matches(':hover, :focus-visible')
-      if (celebrate || active) screen.translate(0, -Math.round(Math.abs(Math.sin(frame / 160)) * 6))
+      const active = hover===side
+      if (!reduced.matches && (celebrate || active)) screen.translate(0, -Math.round(Math.abs(Math.sin(frame / 160)) * 6))
       const rise = Math.round(Math.sin(frame / 470) * 2)
       const hx = Math.round(mid - pw * .19), hy = Math.round(foot - pw * .96) + rise
       screen.drawImage(heart, hx - 7, hy, 14, 12)

@@ -1,10 +1,12 @@
 # Pony Munch!
 
+Play in a desktop browser with a keyboard and mouse. Two players can share one keyboard. The game follows your system’s reduced-motion setting.
+
 In **1P Classic**, click Blossom or Skye to choose your pony. Collect all the treats in seven mazes. Escape storm clouds through the side tunnels. Grab a gold star to turn into a unicorn and chase the clouds.
 
 | Action | Control |
 | --- | --- |
-| Start moving or turn | Arrow keys, WASD, swipe, or tap an arrow |
+| Start moving or turn | Arrow keys or WASD |
 | Pause or resume | Space or P |
 | Open the arcade guide | H or the ? button |
 | Restart | R |
@@ -27,7 +29,7 @@ Cozy and Practice move more slowly. If you stop at a junction, green arrows show
 
 ### Choose a maze
 
-Before moving in a new Classic or Best Friends game, click or tap the maze name above the board to choose where to start. Play continues in order from there. Restart to choose again.
+Before moving in a new Classic or Best Friends game, click the maze name above the board to choose where to start. Play continues in order from there. Restart to choose again.
 
 | Maze | Route tip |
 | --- | --- |
@@ -91,94 +93,138 @@ Fruit and maze clears restore a heart. Eat the same kind of fruit within six sec
 
 Select **Dungeons** or open `/#dungeon`. Choose Blossom, Skye or **Local co-op**. Each pony chooses a class independently. Both players can pick the same class.
 
-Explore 15 randomly generated 45×33 floors across five regions. Find the star key on ordinary floors. On floors 3, 6, 9, 12 and 15, defeat a guardian instead. The Dream Eater guards the last floor. If the party falls, the run ends. A new adventure always starts at level one.
+Explore 15 randomly generated 45×33 floors across five regions. Each floor has 9–12 chambers linked by passages. Find the star key on ordinary floors. On floors 3, 6, 9, 12 and 15, defeat a guardian instead. The Dream Eater guards the last floor. If the party falls, the run ends. A new adventure always starts at level one.
 
 ### Choose a class
 
-| Class | Starting skills | Passive | Level 5 choice |
+| Class | Starting skills | Automatic gains per level | Level 5 choice |
 | --- | --- | --- | --- |
-| Guardian | Double Kick, Taunt | Build courage by taking or blocking hits. Spend it on the next hoof attack. | Paladin or Berserker |
-| Arcane | Bolt, Frost | Switch elements for extra damage. | Elementalist or Chronomancer |
-| Nature | Thorn Bolt, Summon Bunny | Your first direct hit in battle grows a flower. Stay near your flowers to recover HP and MP. | Druid or Beastmaster |
-| Trickster | Stealth, Blink | Move one extra tile. Sneak attacks and attacks from behind deal extra damage. | Assassin or Illusionist |
+| Guardian | Double Kick, Taunt | +4 HP, +1 MP, +1 Strength | Paladin or Berserker |
+| Arcane | Bolt, Frost | +2 HP, +3 MP, +1 Intelligence | Elementalist or Chronomancer |
+| Nature | Thorn Bolt, Summon Bunny | +3 HP, +2 MP, +1 Intelligence | Druid or Beastmaster |
+| Trickster | Stealth, Blink | +3 HP, +1 MP, +1 Dexterity | Assassin or Illusionist |
+
+Guardians build Courage by taking or blocking hits. Spend it on the next hoof attack. Arcane ponies gain Resonance by switching between ice, lightning and fire. A hit deals extra damage and blocks 2 damage per hit that round. Nature’s first direct hit in battle grows a flower that restores nearby HP and the caster’s MP. Tricksters recharge Dodge faster and gain extra damage from stealth or from behind.
 
 ### Controls
 
 | Action | Control |
 | --- | --- |
 | Move one tile or strike an adjacent monster | WASD or arrows |
-| Walk toward a tile | Click or tap the map |
-| Travel through explored rooms | V or tap the minimap, then choose a destination |
-| Inspect a tile | Hover or press and hold |
-| Active skill | 1–4, then click a lit target or use arrows and Enter. Self-targeted skills cast immediately. |
-| Cancel aiming | Esc or select the spell again |
+| Walk toward a tile | Click the tile |
+| Travel through explored rooms | V or click the minimap, then choose a destination |
+| Inspect a tile, skill or monster | Hover over it |
+| Cast a skill | 1–9 or 0, then click a lit target or use arrows and Enter. Self-targeted skills cast immediately. |
+| Cast a path skill in combat | Q or click its button below the numbered skills |
+| Cancel aiming | Esc, right-click the board or select the skill again |
 | Guard and recover MP in battle | Space |
 | Overwatch | F |
-| Inspect the skill tree, attributes and mutations | K |
-| Dash / disengage | Q / X |
-| Pass without a main action, wait alone or switch exploration leader | E |
+| Inspect skills, talents, stats and mutations | K |
+| Choose a skill or talent at level-up | T switches tabs. Press a number to inspect, then Enter to learn. Esc returns from a skill’s upgrade options. |
+| Pass in combat, wait alone or switch exploration leader | E |
 | Preview the enemy phase and remaining HP | T or click the turn order under the action buttons |
 | Saddlebags / adventure log / guide | B / L / H |
 | New run, change solo pony, replay seed or enable Eclipse | R |
 
 ### Exploration
 
-Both ponies share sight out to seven tiles. Walls and pillars block sight. Dim rooms show terrain you remember. Hold a movement key in safe corridors, or click a tile to follow a route. Travel stops at loot or danger. Inspect an arrow at a doorway to learn where it leads. Orange points to a monster nest. Mint marks a quieter route.
+**Each step takes one turn.** Monsters, arrows and timed effects advance on every step, even during automatic travel. Hold a movement key in safe corridors, click a tile or click a doorway arrow to follow a passage around bends. You stop for loot or danger. Icons show the room’s reward. Orange arrows point to monster nests. Mint arrows mark quieter routes.
 
-You can cast while exploring. A spell advances world time. Most spells make noise that nearby patrols can investigate. Blink across a gap, cast Frost to bridge water, or send a bunny ahead to scout. Use Stealth before entering a room, then attack for +6 damage. Attacking breaks Stealth. Traps, incoming arrows and attacks aimed at a tile can still hurt you.
+Both ponies share sight out to seven tiles. Walls and pillars block sight. Dim rooms show terrain you remember.
 
-Rescue foals, visit shrines, clear barricades and step into sparkling cracked walls to find hidden treasure. Some secret rooms have a second merchant. Cursed shrines offer legendary gear for 5 HP. Trials summon an optional pack. Defeat it to reveal a legendary chest. Merchants leave when you close the shop.
+Each region starts with a chest at the landing. Gold arrows point toward the key or guardian after you visit a star shrine or explore five rooms. Stargazer lights the route from the start. Finding the key reveals the gate and turns the arrows toward it. Open the map with **V** to travel to a known passage or to treasure you passed earlier.
+
+You can cast while exploring. Most spells make noise that nearby patrols can investigate. Blink across a gap, cast Frost to bridge water or send a bunny ahead to scout. Use Stealth before entering a room, then strike for a sneak bonus. Attacking breaks Stealth. Traps, arrows and attacks aimed at a tile can still hurt you.
+
+Sunberries give a tonic and 4 XP. Step into sparkling cracked walls for hidden treasure. Cursed shrines offer legendary gear for 5 HP. Trials summon an optional pack. Defeat it to reveal a legendary chest. The Moon market closes after one visit.
 
 ### Combat
 
-**Use movement and your bonus first. A main action ends your turn automatically.** In co-op, control passes to the other pony. Monsters act after the party. Use **E** only to skip a main action. When danger passes, exploration resumes automatically. Clear an encounter with a kill to recover 2 MP.
+**Choose one action:** step one tile, strike, cast, guard, watch, revive, use an item or change gear. Each standing pony gets one action before enemies move. Clicking a distant tile takes just the first step in combat. When danger passes, exploration resumes. Clear an encounter with a kill to recover 2 MP.
 
-| Resource | Options |
-| --- | --- |
-| 4 base movement points | Split steps around a bonus action. |
-| 1 main action | Strike, cast, guard, watch for movement, revive or throw a bomb. |
-| 1 bonus action | Drink a potion, change gear, use a quick skill, dash for 3 extra steps or disengage. |
+Gold skill buttons show bonuses such as Resonance or Courage. Aiming suggests a starting tile. Healing targets the most injured pony, area spells look for groups and Frost prioritizes aimed attacks. Check the damage, healing and status icons before you cast. Click a lit tile or use **Next** and **Cast**.
 
-Leaving melee range can trigger a free attack. Disengage first to avoid it. Hoof strikes and guarding in combat restore MP. Overwatch strikes the first foe that moves within five tiles. Red tiles mark enemy attacks. Step just outside a blast to regain MP. An archer aims, fires along the marked line, then reloads. Arrows advance three tiles per round and can hit other monsters. Use cover or move aside.
+While aiming in battle, the striped bars include the spell cost and the enemy response. The forecast assumes any partner who still has a turn passes. Change targets to compare the outcome, or cancel to see what happens if everyone passes.
 
-Frost interrupts attacks. Strike a chilled enemy to shatter the ice for bonus damage. Lightning conducts through water and deals double damage beside it. Fire spreads through grass, webs and barricades. Poison and barrels explode when ignited. Try kicking a monster onto spikes.
+**Dodge** triggers automatically on your next combat step when ready. It blocks 2 damage per hit and prevents free attacks as you leave melee. Watch its countdown. Webs delay the next Dodge. Hoof strikes and guarding restore MP in combat. Overwatch strikes the first foe that moves within five tiles.
 
-Crowns identify elites. Armored enemies resist direct attacks. Vampiric enemies heal on hit. Explosive enemies burst on death. Summoners call bats and Berserk enemies double their damage at half health. Guardians enter a stronger second phase.
+**Crit in** shows how many direct hits remain until a critical hit. Count each target and each hit of Double Kick. A critical hit deals 50% more damage, rounded up. Sneak attacks use their own bonus, trigger critical effects and preserve the countdown.
 
-In **local co-op**, share the controls and take turns as Blossom and Skye. Hit the same foe in succession for a +2 damage bonus. Guard also covers an adjacent friend. Step into your partner to swap places or revive them once per floor. The second pony follows during exploration. Either pony can take the party through the gate.
+Stripes on the HP and MP bars show the expected loss if everyone passes. Red tiles mark enemy attacks. Orange tiles marked **2** give you an extra round. Hover over a mark to see which visible enemy placed it. Step just outside a blast to regain MP. Arrows advance three tiles per round and can hit other monsters.
+
+Hover over a clear tile in combat to preview your next step. Pink dots warn of incoming damage if the other pony passes. Travel takes short detours around webs and spikes when possible.
+
+**Star sentries** cover a line from floor 1. Step off it to avoid damage and losing 1 MP. **Dusk knights** join from floor 4. Move off the landing tile, pin the knight or block its view with an ice wall. Both enemies take a round to recover. Marked blasts can destroy flowers and bunnies.
+
+Frost interrupts attacks. Strike a chilled enemy to shatter the ice for bonus damage. Lightning conducts through water and deals double damage beside it. Fire spreads through grass and webs. Poison and barrels explode when ignited. Kick a foe onto spikes, into a barrel or into another enemy.
+
+Bunnies bite pinned foes first, then the foe with the least HP. Entangling Roots boosts their bites for both rounds.
+
+Aim to preview hits, collisions and explosions before enemies act. Gold outlines mark likely defeats. A gold spark shows where a push or leap ends. Unstable Magic cycles through freeze, fire and extra damage. Some enemies aim as soon as they spot you. A teal line shows a wisp protecting an ally. Freeze or defeat the wisp to break the link. Wolves and bats in a pack can pounce from two tiles away.
+
+Crowns identify elites. A chest icon marks the optional champion. Dodge its X attack and defeat it for a legendary chest. Armored enemies resist direct attacks. Vampiric enemies heal on hit. Explosive enemies burst on death. Summoners call bats and Berserk enemies hit harder at half health.
+
+The guardian’s health and attack countdown appear above the map. Guardians gain power at half HP. After an interrupt, the guardian braces against further interrupts until its next attack lands. Dodge or guard.
+
+| Floor | Guardian | Tactic |
+| --- | --- | --- |
+| 3 | Silk spider | Step off the X. Watch for hatchlings in the webs. |
+| 6 | Shield beetle | Sidestep the rush, then leave the marked tiles around its landing. |
+| 9 | Crystal golem | Take two straight steps out of the slam. It shatters ice into spikes and calls a sentry at half HP. |
+| 12 | Spore queen | Move one step on red and two on amber. Watch for sporecaps at half HP. |
+| 15 | Dream Eater | Step off Starfire. At half HP it calls bats and alternates Starfire with a two-round Firestorm. |
+
+In **local co-op**, share the controls and take turns as Blossom and Skye. Hit the same foe in succession for a +2 damage bonus. Guard also covers an adjacent friend. Step into your partner to swap places or revive them once per floor. The second pony follows during exploration. Either pony can take the party through the gate. At a chest, click a pony’s name to give them the gear.
+
+From floor 6 on Standard or floor 4 on Eclipse, elites and guardians can open orange rifts in co-op. Step on a rift before the next enemy phase ends to stop a wolf and restore 2 MP to each pony.
 
 ### Skills and equipment
 
-The gold XP bar stays under each pony’s HP and MP. Both ponies gain XP from defeated enemies, keys, rescues, shrines and secret rooms. Tougher foes give more XP. Level-up decisions wait until the fight ends. Each pony gets an attribute point, recovers up to 2 MP and can learn a skill, upgrade a skill or take an extra attribute point. Spend points immediately or later with **K** outside combat.
+The gold XP bar stays under each pony’s HP and MP. Both ponies gain XP from defeated enemies, keys, sunberries, shrines and secret rooms. A pack’s first pair gives 3–4 XP each, reinforcements 2, elites 7 and guardians 12. Press **T** in combat to see the rewards. Level-up decisions wait until the fight ends.
 
-Each class has ten skills in two branches. At level-up, choose from the list or open **Skill tree** to inspect the branches and select a skill. Upgrades can change a spell’s cost, range or action type. Fireball can gain a larger blast, burning ground or a double hit at the center.
+At each level, learn a skill, upgrade one or take a passive talent. Each class has ten numbered skills and ten talents. Skills open at levels 2, 5 and 7. New skills stay on the toolbar in the order you learn them. The tenth uses **0**.
 
-Each pony has **four active slots**. When all four are full, replace one or send the new skill to reserve. At camp, select a pony, choose a reserve skill and select the slot to replace. Skills keep their upgrades. Choose a shared blessing to leave camp, recover HP and refill MP.
+At **level 5**, your path adds a passive benefit and a separate combat skill on **Q**. Choose one of two upgrades for Q at **level 8**. At **level 11**, choose a class perk. Q recharges in five rounds, then four at level 11 and three at level 14. It starts ready on each floor.
 
-At camp, select a pony and open the **Forge**. The party can buy one piece of equipment per camp. Common gear costs 8 coins, Rare gear costs 16 and Legendary gear costs 32. For 10 coins you can change an existing skill upgrade, including one in reserve.
+| Class | First path · Q | Second path · Q | Level 11 perks |
+| --- | --- | --- | --- |
+| Guardian | Paladin · Sun Lance strikes and shields both ponies | Berserker · War Roar pushes back nearby foes | Valor doubles Courage damage. Bulwark adds guard when you spend Courage. |
+| Arcane | Elementalist · Thunderhead blasts a group and marks the center | Chronomancer · Time Lock freezes a foe, clears incoming arrows and readies Dodge | Overtone boosts Resonance damage. Refraction increases its guard. |
+| Nature | Druid · Vine Cage pins a group and hits the center | Beastmaster · Wild Hunt gains damage for each bunny | Tendrils pins your first target. Barkskin adds guard on your first hit. |
+| Trickster | Assassin · Dusk Dart hides you on a kill | Illusionist · Phantom Step leaves a decoy and hits foes near your landing | Hidden Blade increases sneak damage. Footwork readies Dodge on a sneak attack. |
 
-Every third level, choose one of three random mutations. They use no skill slots. Try a Beastmaster with the Bunny Bell and Flower Power, or an Assassin with Nightfall and the Eclipse Dagger. Each pony can earn at most one extra turn per round.
+Follow either talent column from level 2 to 10. You can mix columns, but you can learn only one final talent. Some talents need a specific skill to take effect. Every third level, choose one of three mutations. Try a Beastmaster with Bunny Bell and Flower Power, or an Assassin with Nightfall and Eclipse Dagger.
 
-Equip a weapon, armor, shoes, headgear and a charm. Chests compare the new gear with what you have. Replaced gear goes into the shared saddlebags. Carry up to four of each consumable. Extra pickups convert to two coins each.
+Every starter skill has a unique upgrade. Try Repulse to knock a foe into a barrel, Briar Den to pin enemies beside your bunny or Caltrops to leave spikes behind when you Blink. Later, Rebound refunds a well-timed Sun Hammer, Spectrum marks a group, Flourish makes flowers deal damage and Bullseye sets up a second hit.
+
+The keep has **100 pieces of gear**: 20 each for weapons, armor, shoes, headgear and charms. At a chest, compare the finds with your current gear or take a consumable. Replaced gear goes into the shared saddlebags. The **Items**, **Gear** and **Blessings** tabs show what you have. Carry up to four of each of the **20 consumables**. Extra pickups convert to two coins each.
+
+At camp, select a pony and open the **Forge**. The party can buy one piece per camp. Common gear costs 8 coins, Rare gear costs 16 and Legendary gear costs 32. For 10 coins you can change a skill upgrade, including the upgrade for Q. Choose one of three shared blessings from a pool of **40** to leave camp, recover HP and refill MP.
 
 ### Eclipse difficulty
 
-Eclipse adds stronger packs, coordinated pursuit and elite attacks. You start without a bomb. Healing restores 60% of the usual amount, rounded up. Camp restores 2 HP instead of 6 before blessings.
+Eclipse adds stronger packs and elite attacks. Interrupt an elite’s marked attack and it braces for the next one. You start without a bomb. Healing restores 60% of the usual amount, rounded up. Camp restores 2 HP on Eclipse and 3 HP on Standard before blessings.
 
-From floor 4, elites and guardians mark a violet cross. Move off it or defeat the caster marked with a moon before the next enemy phase. You can lure other monsters into the blast.
+From floor 4, elites and guardians mark a violet X. Move off it or defeat the caster marked with a moon before the next enemy phase. You can lure other monsters into the blast.
 
-In Eclipse co-op, wolves, bats and furious guardians can pounce from two tiles away. Pin them with Roots or intercept them with Overwatch. Step on orange rifts before the monsters act to stop reinforcements and restore 2 MP to each pony.
+In Eclipse co-op, wolves, bats and furious guardians can pounce from two tiles away. Pin them with Roots or intercept them with Overwatch. Watch for two rifts at once.
 
 ### Saving
 
-The current tab saves unfinished runs after each action when session storage is available. A refresh restores the current turn and pending choices. Closing the tab or starting a new run discards the run. Older saves and permanent skill unlocks do not apply to this version. Replay a seed to try another build on the same floors.
+The current tab saves unfinished runs after each action in session storage under `pony-keep-v6`. Refresh to restore the turn, cooldowns and pending choices. Closing the tab or starting a new run discards the run. Version 6 replays use the seed, party, difficulty and accepted commands. Earlier versions are incompatible. Replay a seed to try another build on the same floors.
 
 ## Run locally
 
 Use Node.js 24 or newer. Run `npm ci`, then `npm run dev`. Open the URL Vite prints.
 
-`npm test` runs the gameplay tests. `npm run build` checks the TypeScript and builds the static site in `dist/`.
+`npm test` runs the gameplay tests. `npm run typecheck` checks TypeScript. `npm run build` checks TypeScript and builds the static site in `dist/`.
 
 `node scripts/arcade-playtest.mjs 10` simulates individual mazes with different reaction times and missed turns. Add `--campaign` for complete runs and three-round Rivals matches. The simulated players can see the whole maze and calculate distances. Human win rates may differ.
 
-`node scripts/playtest.mjs 5` plays five seeds for each solo class and two co-op pairs on both difficulties. The bot knows the route to each objective. Use the results to compare builds and catch stalls. Human players will take different routes.
+`node scripts/playtest.mjs 5` plays five seeds for each solo class and two co-op pairs on both difficulties. The bot knows the route to each objective. “Unhurt” means the party took no damage during the fight, even if it healed on the same turn. “Telegraphed” means the bot saw marked attack tiles. These percentages count engagements with a kill or damage. Human players will take different routes.
+
+Add `--signature` to follow a passive branch at even levels and try unique upgrades. This bot keeps Frost on an ice build, uses Guardian area attacks and leaps behind foes with Ambush.
+
+Add `--explore` to find the goal using remembered paths and doorway icons. This mode has no advance knowledge of the floor plan.
+
+`node scripts/balance.mjs 5 --detail` compares three strategies across 180 runs. It reports floors 1–6 and 7–15 separately. Healing actions count healing items and spells. HP restored includes passive healing and excludes camp rests and level gains. Add `--start=5` to test another seed range or `--replay` to verify that every run restores to the same state.

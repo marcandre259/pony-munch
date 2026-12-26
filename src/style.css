@@ -298,6 +298,24 @@ kbd {
 #arrows { gap: .4cqw }
 #arrows canvas { width: 1.62cqw }
 .touch { display: none }
+/* Keep more of the playfield at native scale in a desktop browser. */
+@media (min-width: 840px) and (min-height: 541px) and (min-aspect-ratio: 6/5) and (pointer: fine) {
+  body:not(.delving) main {
+    display: grid;
+    width: min(78vw, 96svh, 1512px);
+    grid-template-columns: 40% 60%;
+    align-items: center;
+    row-gap: 2.3svh;
+  }
+  body:not(.delving) main:has(#duo:not([hidden])) { width: min(78vw, 92svh, 1512px) }
+  h1 { width: 100%; margin: 0 }
+  nav { justify-content: end; gap: .7cqw; margin: 0 }
+  nav button { height: 4.1cqw; padding: 0 1cqw; font-size: 1.08cqw; border-width: .3cqw; border-radius: .85cqw }
+  .cabinet, footer { grid-column: 1/-1 }
+  .cabinet { background: linear-gradient(#f4e5ff, #e2cdff 20%, #c6adf7 92%, #e1caff) }
+  footer { margin-top: 1.25cqw }
+  .screen { box-shadow: 0 .38cqw #f8deff, 0 -.42cqw #a481d4, 0 .9cqw 1.35cqw #5933896b }
+}
 @media (pointer: coarse), (max-width: 650px) {
   main { width: min(77vw, 76svh) }
   .keys { display: none }

@@ -92,7 +92,11 @@ const quest = new Quest(name => { unlock(); sound(name) },()=> {
 })
 let delving = false
 let sky = landscape(canvas('#sky'), 0)
-function resize() { sky = landscape(canvas('#sky'), game.mapIndex) }
+let skyRegion = -1
+function resize() {
+  skyRegion=delving?quest.region:-1
+  sky=landscape(canvas('#sky'),delving?skyRegion:game.mapIndex)
+}
 window.addEventListener('resize', resize)
 const text = (n: number) => String(n).padStart(6, '0')
 const names = ['Blossom', 'Skye']
@@ -361,7 +365,8 @@ for (const original of document.querySelectorAll<HTMLButtonElement>('.touch butt
     b.append(g.canvas)
   }
 }
-document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach(b => {
+// A restored RPG run can already have a level-up dialog on screen.
+document.querySelectorAll<HTMLButtonElement>('footer [data-key]').forEach(b => {
   b.onclick = () => input(b.dataset.key!)
 })
 const swipes = new Map<number, { x: number, y: number, right: boolean, last?: string }>()
@@ -393,7 +398,12 @@ class Arcade extends Phaser.Scene {
     hud()
   }
   update(_time: number, delta: number) {
-    if (delving) { quest.render(); return }
+    if (delving) {
+      if (skyRegion!==quest.region) resize()
+      sky(_time,false)
+      quest.render()
+      return
+    }
     // Freeze in place, including the respawn timer. Leave the user's pause
     // state untouched even if the guide is closed and reopened in one frame.
     if (arcadeGuide.open) return

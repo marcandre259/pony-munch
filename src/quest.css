@@ -9,7 +9,7 @@ body.delving {
 }
 .delving :is(.pick,.cabinet,footer) { display: none }
 .delving main {
-  width: min(94vw, 123svh, 1320px);
+  width: min(94vw, 123svh, 1860px);
   transform: none;
   margin: 1.5svh 0 2svh;
   display: grid;
@@ -53,6 +53,20 @@ body.delving {
 .q-title { margin-right: auto; line-height: 1.48; text-shadow: 0 .16cqw #f5e7ff }
 #depth { display: block; color: #694398; font-size: .9cqw; text-transform: uppercase }
 #place { font-size: 1.48cqw }
+#guardian:not([hidden]) {
+  display: grid;
+  grid-template-columns: 3cqw 1fr;
+  gap: .25cqw .5cqw;
+  width: 32cqw;
+  margin-right: auto;
+  font: 850 1.18cqw/1.25 var(--body);
+}
+#guardian canvas { width: 3cqw; height: 3cqw; object-fit: contain; grid-row: span 2 }
+.guardian-label { display: flex; justify-content: space-between }
+.guardian-line { background: #392555; height: 1.16cqw; border: .22cqw solid #392555; border-radius: .35cqw; position: relative }
+.guardian-line::after { content: ""; position: absolute; inset: 0 auto 0 50%; width: .22cqw; background: #392555 }
+.guardian-line span { display: block; background: #ff659c; height: 100%; box-shadow: inset 0 .2cqw #ffb3d6 }
+.furious .guardian-line span { background: #ff653d; box-shadow: inset 0 .2cqw #ffdc5e }
 #quest button {
   border-width: .24cqw;
   border-radius: .74cqw;
@@ -103,6 +117,14 @@ body.delving {
   box-shadow: 0 .25cqw #120b2c;
 }
 #atlas canvas, .full-map { width: 100%; cursor: pointer }
+.destinations { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
+#quest #popup .destinations button {
+  display: flex; align-items: center; gap: 8px; padding: 6px 9px; height: auto; width: 100%;
+  background: #d4f8e4; font: 800 14px/1.15 var(--body); text-align: left;
+}
+.destinations canvas { width: 28px; height: 28px; object-fit: contain }
+#quest #popup .destinations button.risky { background: #ffbf96 }
+#quest #popup .destinations button.guided { background: #ffe484 }
 #quest #atlas:hover { border-color: #ffdf75 }
 #quest #atlas.below { top: auto; bottom: .6cqw }
 #quest #atlas.left { right: auto; left: .6cqw }
@@ -116,8 +138,9 @@ body.delving {
   color: #94ffe0;
 }
 #budget .spent { color: #ae94c7 }
-.q-next { display: grid; grid-template-columns: 1fr auto; gap: .58cqw; align-items: stretch }
-#quest #end-turn {
+.q-next:not([hidden]) { display: grid; grid-template-columns: 1fr auto; gap: .58cqw; align-items: stretch }
+.q-next.aiming:not([hidden]) { grid-template-columns: 1fr 1fr 1.25fr }
+#quest #end-turn, #quest .aiming button {
   width: 100%;
   color: #35204d;
   background: #ffde69;
@@ -126,6 +149,9 @@ body.delving {
   font: 850 1.21cqw/1 var(--body);
   padding: 0 .76cqw .28cqw;
 }
+#quest #cancel-aim { background: #ffcade; box-shadow: inset 0 -.38cqw #d77aab }
+#quest #cycle-aim { background: #c3ebff; box-shadow: inset 0 -.38cqw #728de1 }
+#quest #cast-aim:disabled { background: #cec4da; box-shadow: inset 0 -.38cqw #a08fbd }
 #quest #end-turn:hover { background: #ffea97 }
 #keep { width: 100%; cursor: crosshair; touch-action: none; outline: none; -webkit-touch-callout: none }
 #q-notes {
@@ -218,14 +244,24 @@ body.delving {
 .meter span { width: 3.72cqw; text-align: right }
 .bar { background: #594371; border: .2cqw solid #372443; flex: 1; height: 1.1cqw; border-radius: .28cqw; overflow: hidden }
 .bar div { height: 100%; box-shadow: inset 0 .2cqw #ffffff6e; transition: width .16s ease }
-.HP { background: #ff528a }
-.MP { background: #31bbf3 }
+.HP { background: #ff528a; position: relative }
+.at-risk .incoming {
+  position: absolute; right: 0; top: 0;
+  background: repeating-linear-gradient(125deg,#ffc562 0 .33cqw,#a01a43 .33cqw .66cqw);
+}
+.meter.at-risk { color: #a4193f }
+.MP { background: #31bbf3; position: relative }
+.at-risk .MP .incoming { background: repeating-linear-gradient(125deg,#fdedbb 0 .33cqw,#55439b .33cqw .66cqw) }
 .XP { background: #ffcb38 }
 .meter b { font-size: .94cqw; width: 1.45cqw }
 .meter.ready { color: #ab4406 }
 .meter.ready .bar { outline: 2px solid #ffbb27 }
 .role { font: 800 1.08cqw/1.12 var(--body); margin-bottom: .42cqw }
 #actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65cqw .55cqw }
+#hotbar { display: grid; grid-column: 1/-1; grid-template-columns: repeat(2,minmax(0,1fr)); gap: inherit }
+#hotbar.compact { grid-template-columns: repeat(5,minmax(0,1fr)) }
+#actions button[hidden] { display: none }
+#actions button b { font-weight: inherit }
 #actions button {
   position: relative;
   justify-content: start;
@@ -240,9 +276,42 @@ body.delving {
 #actions button canvas { width: 2.2cqw; height: 2.2cqw; object-fit: contain }
 #actions button span { padding-right: 1.18cqw }
 #actions button.dry { background: #d5cde9; box-shadow: inset 0 -.32cqw #a68fbe }
+#actions button.combo { background: #ffe392; box-shadow: inset 0 -.32cqw #f49a58, inset 0 .25cqw #fff4c4 }
+#actions .combo strong { display: block; font: 900 .9cqw/1.05 var(--body); color: #8a343f }
+@media (min-aspect-ratio: 11/10) {
+  #actions button.combo { gap: .35cqw; padding: .32cqw .28cqw .55cqw }
+  #actions .combo span { font-size: 1cqw; padding-right: .95cqw; letter-spacing: -.02em }
+  #actions .combo canvas { width: 2cqw; height: 2cqw }
+}
 #actions button[aria-pressed=true] { background: #90f8ff; box-shadow: inset 0 -.35cqw #50c8ed }
 #actions button[data-act=skills], #actions button[data-act=bag] { background: #ffcbdf }
-#actions button[data-act=disengage] { font-size: 1.12cqw }
+#actions button[data-act=path] {
+  grid-column: 1/-1;
+  grid-row: 2;
+  justify-content: center;
+  background: linear-gradient(110deg,#c0fff1,#c5eaff 54%,#edccff);
+  box-shadow: inset 0 -.32cqw #818cd8, inset 0 .24cqw #fffffb;
+}
+#actions [data-act=path] span { display: flex; gap: .7em; align-items: baseline }
+#actions button[data-act=path].dry { background: #cbc1e3; box-shadow: inset 0 -.32cqw #9c81c1 }
+#actions button[data-act=path].combo { background: #ffe392 }
+#actions button[data-act=path][aria-pressed=true] { background: #90f8ff }
+@media (min-aspect-ratio: 11/10) {
+  #actions #hotbar.compact button {
+    flex-direction: column; justify-content: center; height: 5.1cqw;
+    padding: .15cqw .08cqw .44cqw; gap: .1cqw; text-align: center;
+  }
+  #actions #hotbar.compact span { padding: 0 }
+  #actions #hotbar.compact :is(b,strong) { display: none }
+  #actions #hotbar.compact kbd { font-size: .93cqw; top: .09cqw; right: .09cqw; padding: .15cqw }
+  #actions #hotbar.compact canvas { width: 2.45cqw; height: 2.45cqw }
+  #actions #hotbar.compact small { font-size: 1.08cqw; margin-top: .14cqw }
+  #actions button[data-act=path] { height: 3.75cqw }
+  #actions button:not(:disabled):hover { border-color: #ffbb57; filter: brightness(1.07) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar div { transition: none }
+}
 #actions kbd, #popup kbd {
   font-size: .76cqw;
   padding: .26cqw .31cqw;
@@ -252,7 +321,6 @@ body.delving {
   border-radius: .32cqw;
 }
 #actions kbd { position: absolute; top: .39cqw; right: .42cqw }
-#actions [data-act=disengage] kbd { top: auto; bottom: .88cqw }
 #actions small { display: block; font: 750 .95cqw/1 var(--body); margin-top: .28cqw; color: #735285 }
 #quest #q-goal {
   width: auto;
@@ -281,21 +349,28 @@ body.delving {
   overscroll-behavior: contain;
   overflow-y: auto;
 }
-.party-tabs, .attributes { display: grid; gap: 8px; grid-template-columns: repeat(2,1fr) }
+.party-tabs { display: grid; gap: 8px; grid-template-columns: repeat(2,1fr) }
+.recipients { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-bottom: 16px }
+#quest #popup .recipients button {
+  width: 100%; height: auto; font: 800 15px/1.2 var(--body); padding: 8px 3px 10px; position: relative;
+  background: #ffd8e6;
+}
+#quest #popup .recipients .skye { background: #ccefff }
+#quest #popup .recipients button:disabled { background: #eae1ee; cursor: default; color: #71597e }
+#quest #popup .recipients button:enabled:hover { background: #ffe484 }
+.recipients small { display: block; font-size: 12px; font-weight: 600; margin-top: 2px }
+.recipients kbd { position: absolute; top: 6px; right: 7px }
 .party-tabs { grid-template-columns: repeat(3,1fr); margin-bottom: 16px }
 .forecast { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 }
 .forecast > div { flex: auto; padding: 10px; border-radius: 8px; background: #c5fae8; text-align: center; font: 800 15px/1.2 var(--body) }
 .forecast .danger { color: #8c2041; background: #ffcedd }
-#popup :is(.party-tabs,.attributes) button {
+#popup .party-tabs button {
   height: auto;
   width: 100%;
   padding: 10px 4px;
   font: 800 14px/1.2 var(--body);
 }
 #popup .party-tabs [aria-pressed=true] { background: #ffdf77 }
-#popup .attributes small { display: block; font: 600 12px/1.2 var(--body); margin-top: 3px }
-#popup .attributes button:disabled { cursor: default; background: #f0e0eb }
-#popup .attributes button:enabled { background: #bdf9e7 }
 @media (prefers-reduced-motion: no-preference) {
   #popup .scene.blessing canvas { animation: rest 2s ease-in-out infinite }
 }
@@ -320,7 +395,11 @@ body.delving {
 #popup button.choice { background: #ffdfeb }
 #popup button.choice:hover { background: #ffefab }
 #popup .choice canvas { width: 38px; height: 38px; object-fit: contain }
-#popup .class-choice canvas { width: clamp(42px,7vw,62px); height: auto }
+#popup .class-choice canvas {
+  width: clamp(42px,7vw,62px); height: auto; flex: none;
+  background: radial-gradient(ellipse 32% 5% at 51% 95%, #54244938 50%, transparent 100%);
+}
+#popup .class-choice canvas, .hero > canvas, .scene canvas:first-child, .scene canvas:nth-child(3) { image-rendering: auto }
 #popup .class-choice.Guardian { background: #ffdfdc }
 #popup .class-choice.Arcane { background: #ebddff }
 #popup .class-choice.Nature { background: #d4f8e4 }
@@ -345,19 +424,102 @@ body.delving {
 #popup .track canvas { width: 23px; height: 23px; object-fit: contain }
 #popup .track button:first-child { grid-column: span 2; justify-self: center }
 #popup .track .locked { background: #ede5f5; color: #6e4c7d }
-#popup .track .reserve { background: #ffdfeb }
-#popup .track .equipped { background: #c4fce9 }
+#popup .track .equipped { background: #d1e7ff }
 #popup .track .available { background: #c4fce9; color: #392353 }
-.lesson-heading { display: flex; align-items: center; justify-content: space-between; margin-top: 16px }
-#popup .lesson-heading h3 { margin: 0 }
+.lesson-heading { display: flex; gap: 8px; margin: 14px 0 12px }
+.tree-hint { align-self: center; font: 800 13px var(--body); color: #644682 }
+#popup :is(.skill-tree,.talent-tree) kbd {
+  position: absolute; top: 4px; right: 4px;
+  font: 800 12px/1 var(--body); padding: 2px 4px;
+  color: #563875; background: #fffcf1; box-shadow: 0 1px #9981ad;
+}
+@media (pointer: coarse), (max-width: 500px) {
+  .tree-hint, #popup :is(.skill-tree,.talent-tree) kbd { display: none }
+}
+#popup .lesson-heading button { flex: 1 }
+#popup :is(.talent-tree,.skill-tree)[hidden] { display: none }
+.talent-tree { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px }
+#quest #popup .talent-tree button {
+  display: grid; grid-template-columns: 25px minmax(0,1fr); grid-template-rows: auto auto;
+  height: auto; width: 100%; padding: 5px; gap: 2px 4px; font: 800 13px/1.1 var(--body);
+  justify-content: start; color: #6e4c7d; background: #ede5f5; position: relative;
+}
+#popup .talent-tree button:nth-child(n+3)::before {
+  content: ""; position: absolute; width: 3px; height: 10px; left: 50%; bottom: 100%; background: #965d9b;
+}
+#popup .talent-tree canvas { grid-row: span 2; width: 23px; height: 23px; object-fit: contain }
+#popup .talent-tree span { overflow-wrap: anywhere }
+#popup .talent-tree small { white-space: nowrap; font-size: 11px }
+#quest #popup .talent-tree .equipped { color: #392353; background: #d1e7ff }
+#quest #popup .talent-tree .available { color: #392353; background: #c4fce9 }
+#quest #popup :is(.lesson-heading,.talent-tree) button[aria-pressed=true] { background: #ffe084; outline: 2px solid #ba428a }
 #quest #popup :is(.lesson-heading,.skill-detail) button {
   width: auto; height: auto; padding: 10px 15px; background: #cdedff; font: 800 14px/1.2 var(--body);
 }
+#quest #popup .help-tabs button { padding-inline: 4px; min-width: 0 }
 #quest #popup .skill-detail button { display: block; width: 100%; margin-top: 12px; background: #ffdc72 }
 #popup .track small { font-size: .85em }
 #popup .track [aria-pressed=true] { background: #ffe084; outline: 2px solid #ba428a }
 .skill-detail { background: #ffe1de; border-radius: 9px; padding: 14px; margin-top: 15px; font: 700 14px/1.25 var(--body) }
+.skill-detail > canvas { display: none }
+.mutations summary { cursor: pointer; color: #863b89; font: 800 15px var(--body); padding: 6px 0 }
+.mutations summary:hover { text-decoration: underline }
+.inactive-talent { color: #8b204b; margin-top: 5px }
 #popup .skill-detail strong { display: block; font: 800 16px/1.2 var(--body) }
+@media (min-width: 900px) and (pointer: fine) {
+  #popup:has(.classes, .lessons, .abilities) { width: min(92vw, 922px); max-height: 94svh }
+  #popup .classes {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 12px; margin-block: 14px 18px;
+  }
+  #popup .class-choice { position: relative; padding: 14px 12px; margin: 0; min-height: 120px }
+  #popup .class-choice kbd { position: absolute; top: 8px; right: 8px }
+  #popup .class-choice canvas { width: 90px }
+  #popup .class-choice.Arcane canvas { margin-top: -10px }
+  #popup .class-choice small { margin-top: 8px; line-height: 1.3 }
+  #popup .lessons, #popup-body:has(.abilities) {
+    display: grid; grid-template-columns: minmax(0,1.45fr) minmax(0,1fr); gap: 14px 22px;
+    align-items: start;
+  }
+  #popup-body:has(.abilities) { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr) }
+  #popup .profile { border-right: 2px solid #eec4cc; padding-right: 16px }
+  #popup .profile p:first-child, #popup .abilities .lesson-heading { margin-top: 0 }
+  #popup .lessons .lesson-heading { grid-column: 1; margin: 0 }
+  #popup .lessons .skill-detail {
+    grid-column: 2; grid-row: 1/3; align-self: stretch; margin-top: 0;
+    display: flex; flex-direction: column; padding: 20px; gap: 8px;
+    border: 2px solid #d9a6ac; box-shadow: inset 0 -4px #f7c6cc;
+  }
+  #popup .lessons .skill-detail small { color: #734975; font-size: 14px }
+  #popup .lessons .skill-detail > canvas {
+    display: block; width: 52px; height: 52px; object-fit: contain;
+    margin-bottom: 8px; filter: drop-shadow(0 3px #ac5e8f40);
+  }
+  #popup .lessons .skill-detail p { margin-block: 5px }
+  #popup .profile :is(p,small) { font-size: 14px; line-height: 1.28 }
+  #popup .profile .choice { gap: 8px; margin: 0; padding: 5px 0 }
+  #quest #popup .lessons .skill-detail button { margin-top: auto; font-size: 16px; padding-block: 14px }
+  #quest #popup .talent-tree button { padding-right: 25px }
+  #popup .lessons :is(.skill-tree,.talent-tree) { grid-column: 1; grid-row: 2 }
+  #quest #popup .lessons .track button { padding: 9px 2px 12px; font-size: 14px }
+  #popup .lessons .track canvas { width: 30px; height: 30px }
+}
+@media (min-width: 900px) and (max-height: 670px) and (pointer: fine) {
+  #popup:has(.classes, .lessons, .abilities) { padding-block: 14px }
+  #popup .class-choice { padding-block: 8px; min-height: 104px }
+  #popup:has(.classes) :is(.challenge,p) { margin-block: 7px }
+}
+@media (min-aspect-ratio: 11/10) and (max-height: 800px) and (pointer: fine) {
+  #quest #inspection { font-size: 1.55cqw }
+  #quest #journal { font-size: 1.36cqw }
+  #actions button, #actions #hotbar.compact small { font-size: 1.24cqw }
+  #actions button.combo span, .role { font-size: 1.19cqw }
+  #actions .combo strong { font-size: 1.03cqw }
+  #actions kbd { font-size: .98cqw }
+  .meter { font-size: 1.3cqw }
+  .meter span { width: 4.3cqw }
+  .build { font-size: 1.3cqw }
+}
 @media (max-width: 500px) {
   #popup { padding: 19px 12px }
   #quest #popup .track button { font-size: 11px; overflow-wrap: anywhere }
@@ -394,12 +556,19 @@ body.delving {
 .challenge { display: flex; align-items: center; gap: 10px; cursor: pointer; color: #833375; font: 700 15px/1.3 var(--body); margin: 14px 0 }
 .challenge input { width: 20px; height: 20px; flex-shrink: 0; accent-color: #8431ba }
 @media (max-aspect-ratio: 11/10), (max-width: 710px) and (orientation:portrait) {
-  .delving main { width: min(97vw, 62svh, 730px); display: block }
+  .delving main { width: min(97vw, 50svh, 730px); margin: .65svh 0 1svh; display: block }
   .delving h1 { width: 65%; margin: 0 auto 2cqw }
   .delving nav { justify-content: center; gap: 1.2cqw; margin-bottom: 2cqw }
   .delving nav button { font-size: 1.76cqw; height: 6.6cqw; border-radius: 1cqw; padding: 0 1.86cqw }
   #quest { grid-template-columns: 100%; padding: 0 1.35cqw 1.6cqw; gap: 1.25cqw }
-  .q-head { gap: 1.3cqw; padding: 1.9cqw .45cqw .56cqw }
+  .q-head { flex-wrap: wrap; gap: 1.3cqw; padding: 1.9cqw .45cqw .56cqw }
+  #guardian:not([hidden]) {
+    order: 1; width: 100%; grid-template-columns: 6.6cqw 1fr; gap: .6cqw 1.2cqw;
+    font-size: 2.9cqw;
+  }
+  #guardian canvas { width: 6.6cqw; height: 6.6cqw }
+  .guardian-line { height: 2.25cqw; border-width: .4cqw }
+  .guardian-line::after { width: .4cqw }
   #depth { font-size: 1.47cqw }
   #place { font-size: 2.1cqw }
   #floor-icon { display: none }
@@ -432,19 +601,37 @@ body.delving {
   #turn { font-size: 2.64cqw; padding-left: .65cqw; grid-column: 1/-1 }
   .role { font-size: 2.45cqw }
   .meter b { font-size: 2.05cqw; width: 3cqw }
-  .q-next { grid-column: 1/-1; grid-template-columns: 1.7fr 1fr; gap: 1.2cqw }
+  .q-next:not([hidden]) { grid-column: 1/-1; grid-template-columns: 1.7fr 1fr; gap: 1.2cqw }
   #quest #q-goal { font-size: 2.95cqw; gap: 1.4cqw }
   #q-goal canvas { width: 4cqw; height: 4.1cqw }
-  #actions { grid-template-columns: repeat(4,minmax(0,1fr)) }
-  #actions:has([data-act=dash]:not([hidden])) { grid-template-columns: repeat(5,minmax(0,1fr)) }
-  #actions:not(:has([data-act=dash]:not([hidden]))) [data-act]:is([data-act=skills],[data-act=bag]) { grid-column: span 2; flex-direction: row; height: 10cqw; gap: 2cqw }
-  #actions button, #actions button[data-act=disengage] { height: 14cqw; font-size: 2.4cqw; flex-direction: column; justify-content: center; gap: .48cqw; text-align: center }
+  #actions.combat { grid-template-columns: repeat(4,minmax(0,1fr)) }
+  #hotbar { grid-template-columns: repeat(var(--count),minmax(0,1fr)) }
+  #actions button { height: 14cqw; font-size: 2.4cqw; flex-direction: column; justify-content: center; gap: .48cqw; text-align: center }
+  #actions > button { flex-direction: row; height: 10cqw; gap: 1cqw }
+  #hotbar.compact button { font-size: 2.25cqw }
+  #hotbar.compact .combo strong { display: none }
   #actions button span { padding: 0 }
   #actions button canvas { width: 4.8cqw; height: 4.8cqw }
   #actions small { font-size: 2.14cqw }
+  #actions .combo strong { font-size: 2.1cqw }
+  #actions .combo canvas { width: 3.5cqw; height: 3.5cqw }
   #budget { font-size: 2.35cqw; grid-column: 1/-1; padding: 1.2cqw }
-  #quest #end-turn { height: 9cqw; font-size: 2.9cqw }
+  #quest #end-turn, #quest .aiming button { height: 9cqw; font-size: 2.9cqw }
   #quest #atlas { width: 15cqw; top: 1cqw; right: 1cqw }
   .name, .pair .name { font-size: 1.75cqw }
   #actions kbd { display: none }
+}
+/* Short screens keep the board and both rows of skills in reach together.
+   The portrait still shows worn gear, and the bag lists each effect. */
+@media (min-aspect-ratio: 47/100) and (max-aspect-ratio: 11/10) {
+  .delving h1 { display: none }
+  .delving nav { margin: 0 }
+  #quest { gap: .9cqw; padding-bottom: 1cqw }
+  #quest aside { gap: .92cqw; padding: 1.15cqw }
+  #quest:has(.combat) .slots { display: none }
+  #quest .q-head { padding-top: 1.2cqw; gap: .95cqw }
+  #quest #hotbar.compact button { height: 12.6cqw; gap: .24cqw; padding: .45cqw .2cqw .8cqw }
+  #quest #hotbar.compact button canvas { width: 4.3cqw; height: 4.3cqw }
+  #quest #budget { padding: .85cqw }
+  #quest #q-notes { height: 11.7cqw; padding: .88cqw 1.5cqw }
 }

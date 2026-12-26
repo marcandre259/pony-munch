@@ -23,6 +23,7 @@
         <div class="q-head">
           <div id="floor-icon"></div>
           <div class="q-title"><span id="depth"></span><div id="place"></div></div>
+          <div id="guardian" hidden></div>
           <div id="party" aria-label="Dungeon players">
             <button data-party="solo">Solo</button>
             <button data-party="coop">Co-op</button>
@@ -44,20 +45,32 @@
           <div id="heroes"></div>
           <div id="budget" aria-live="polite"></div>
           <div id="actions">
+            <div id="hotbar" aria-label="Learned skills">
             <button data-act="1"></button>
             <button data-act="2"></button>
             <button data-act="3"></button>
             <button data-act="4"></button>
+            <button data-act="5"></button>
+            <button data-act="6"></button>
+            <button data-act="7"></button>
+            <button data-act="8"></button>
+            <button data-act="9"></button>
+            <button data-act="10"></button>
+            </div>
             <button data-act="guard"></button>
             <button data-act="watch"></button>
             <button data-act="skills"></button>
             <button data-act="bag"></button>
-            <button data-act="dash"></button>
-            <button data-act="disengage"></button>
+            <button data-act="path" hidden></button>
           </div>
           <div class="q-next">
             <button id="q-goal"></button>
             <button id="end-turn"></button>
+          </div>
+          <div class="q-next aiming" hidden>
+            <button id="cancel-aim">Cancel</button>
+            <button id="cycle-aim">Next</button>
+            <button id="cast-aim">Cast</button>
           </div>
         </aside>
         <dialog id="popup" aria-labelledby="popup-title">
